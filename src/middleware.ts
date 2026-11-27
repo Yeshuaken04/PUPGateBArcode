@@ -2,18 +2,28 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Fast-path for API endpoints & Cloud Plus hardware controller endpoints
+  // Avoids auth redirect latency (controller HTTP timeout is < 1.5s)
+  if (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/data/Acs.aspx') ||
+    pathname === '/GetStatus' ||
+    pathname === '/SearchCardAcs'
+  ) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
     },
   });
 
-  const pathname = request.nextUrl.pathname;
-
   // Paths that do not require page authentication redirect
   const isPublicRoute =
     pathname.startsWith('/login') ||
-    pathname.startsWith('/api/') ||
     pathname.startsWith('/_next') ||
     pathname.includes('.') || // static files like logo200.svg
     pathname === '/favicon.ico';

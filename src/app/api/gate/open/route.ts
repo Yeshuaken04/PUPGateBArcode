@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { ManualOpenSchema } from '@/lib/validation/schemas';
+import {
+  addPacketTrace,
+  ControllerCommandType,
+  enqueueControllerCommand,
+  inferRelayIndex,
+} from '@/lib/controller/store';
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,8 +15,6 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-    // In local development or demo fallback
-    let userRole = 'admin';
     let profileId = user?.id || null;
 
     if (user && !authError) {
@@ -27,8 +31,6 @@ export async function POST(request: NextRequest) {
       if (!['super_admin', 'admin', 'guard'].includes(profile.role)) {
         return NextResponse.json({ error: 'Unauthorized: insufficient role permissions' }, { status: 403 });
       }
-
-      userRole = profile.role;
     }
 
     // 2. Validate Request Body
@@ -41,40 +43,67 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { gateId, reason } = parse.data;
+    const { gateId, reason, action } = parse.data;
     const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
     const adminClient = getAdminClient();
 
-    // Safely resolve gateId to a valid UUID
+    // Safely resolve gateId & gate_code
     let resolvedGateId = gateId;
+    let resolvedGateCode = gateId.toUpperCase().includes('02') || gateId.toUpperCase().includes('EXIT') ? 'GATE-02' : 'GATE-01';
+    let controllerSerial: string | undefined;
+
     const isGateUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gateId);
     if (!isGateUUID) {
       const { data: g } = await adminClient
         .from('gates')
-        .select('id')
+        .select('id, gate_code, device_id')
         .or(`gate_code.eq.${gateId},device_id.eq.${gateId}`)
         .limit(1)
         .maybeSingle();
 
       if (g?.id) {
         resolvedGateId = g.id;
+        resolvedGateCode = g.gate_code || resolvedGateCode;
+        controllerSerial = g.device_id || undefined;
       } else {
-        const { data: firstGate } = await adminClient.from('gates').select('id').limit(1).maybeSingle();
-        if (firstGate?.id) resolvedGateId = firstGate.id;
+        const { data: firstGate } = await adminClient
+          .from('gates')
+          .select('id, gate_code, device_id')
+          .limit(1)
+          .maybeSingle();
+        if (firstGate?.id) {
+          resolvedGateId = firstGate.id;
+          resolvedGateCode = firstGate.gate_code || resolvedGateCode;
+          controllerSerial = firstGate.device_id || undefined;
+        }
+      }
+    } else {
+      const { data: g } = await adminClient
+        .from('gates')
+        .select('id, gate_code, device_id')
+        .eq('id', gateId)
+        .maybeSingle();
+      if (g?.gate_code) {
+        resolvedGateCode = g.gate_code;
+        controllerSerial = g.device_id || undefined;
       }
     }
 
-    // Safely check profileId (must be a valid UUID or null)
     const isProfileUUID = profileId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId);
     const safeProfileId = isProfileUUID ? profileId : null;
+
+    const dbAction =
+      action === 'close' ? 'close' : action === 'hold_open' || action === 'emergency_open' ? 'emergency_open' : 'open';
 
     // 3. Insert Audit Record into gate_actions
     const { data: actionRecord, error: actionError } = await adminClient
       .from('gate_actions')
       .insert({
-        gate_id: resolvedGateId,
+        gate_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(resolvedGateId)
+          ? resolvedGateId
+          : null,
         initiated_by: safeProfileId,
-        action: 'open',
+        action: dbAction,
         reason,
         ip_address: ip,
       })
@@ -93,10 +122,41 @@ export async function POST(request: NextRequest) {
         .eq('id', resolvedGateId);
     }
 
+    // 5. Enqueue physical Cloud Controller command
+    const hwCommandType: ControllerCommandType =
+      action === 'close' ? 'close' : action === 'hold_open' || action === 'emergency_open' ? 'hold_open' : 'open';
+    const relayIndex = inferRelayIndex(resolvedGateCode);
+
+    const hwCommand = await enqueueControllerCommand({
+      gateCode: resolvedGateCode,
+      gateId: resolvedGateId,
+      controllerSerial,
+      commandType: hwCommandType,
+      relayIndex,
+      durationSec: 1,
+      card: 'MANUAL',
+      name: 'Guard Override',
+      note: reason,
+      voice: hwCommandType === 'close' ? 'Barrier Closing' : 'Manual Barrier Open',
+      lcdPage: 6,
+      lcdDelaySec: 5,
+      source: 'manual_ui',
+    });
+
+    addPacketTrace({
+      direction: 'tx',
+      protocol: 'bridge',
+      summary: `Manual ${hwCommandType.toUpperCase()} -> ${resolvedGateCode} (Lock ${relayIndex === 1 ? 'B' : 'A'})`,
+      payload: JSON.stringify(hwCommand),
+    });
+
     return NextResponse.json({
       success: true,
-      message: 'Gate open triggered and recorded in audit log',
+      message: 'Gate barrier action triggered and dispatched to Cloud Controller',
       actionId: actionRecord?.id || `local-act-${Date.now()}`,
+      command: hwCommand,
+      relayIndex,
+      gateCode: resolvedGateCode,
       timestamp: new Date().toISOString(),
     });
   } catch (err: any) {

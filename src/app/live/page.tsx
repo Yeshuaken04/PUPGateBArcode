@@ -37,6 +37,7 @@ export default function LiveScannerPage() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanApiResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [hardwareRelayMsg, setHardwareRelayMsg] = useState('');
   const [lastScanGateInfo, setLastScanGateInfo] = useState<{ gate: string; direction: 'entry' | 'exit' }>({
     gate: 'GATE-01',
     direction: 'entry',
@@ -182,6 +183,47 @@ export default function LiveScannerPage() {
       const data = await res.json();
       setResult(data);
       playSound(data.allowed);
+
+      if (data.allowed) {
+        const relayIdx = targetDirection === 'exit' ? 1 : 0;
+        const lockName = relayIdx === 1 ? 'Out Lock B' : 'In Lock A';
+        let bridgeOk = false;
+
+        try {
+          const bridgeUrl =
+            (typeof window !== 'undefined' && window.localStorage.getItem('pup_bridge_url')) ||
+            'http://127.0.0.1:8085';
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 700);
+          const bRes = await fetch(`${bridgeUrl.replace(/\/+$/, '')}/command`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              commandType: 'open',
+              relayIndex: relayIdx,
+              gateCode: targetGateCode,
+              durationSec: 1,
+              card: data.student?.studentNumber || scanToken.trim(),
+              name: data.student?.fullName || 'Authorized',
+              note: targetDirection === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
+              voice: targetDirection === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you',
+            }),
+            signal: ac.signal,
+          });
+          clearTimeout(timer);
+          bridgeOk = bRes.ok;
+        } catch {
+          // Remote browser mode — Cloud Queue handles actuation
+        }
+
+        setHardwareRelayMsg(
+          bridgeOk
+            ? `${lockName} Pulsed (LAN Bridge + Cloud Queue)`
+            : `${lockName} Queued for Cloud Controller`
+        );
+      } else {
+        setHardwareRelayMsg('');
+      }
 
       if (!res.ok) {
         setErrorMsg(data.reason || 'Denied access');
@@ -1013,6 +1055,12 @@ export default function LiveScannerPage() {
                           result.reason || 'Not authorized or not found in database.'
                         }`}
                   </div>
+                  {result.allowed && hardwareRelayMsg && (
+                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-900">
+                      <Zap className="h-3.5 w-3.5 text-emerald-700" />
+                      <span>Relay Dispatch: {hardwareRelayMsg}</span>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-400">

@@ -1,21 +1,69 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, SquareActivity, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 interface ManualOpenModalProps {
   isOpen: boolean;
   onClose: () => void;
   gates?: Array<{ id: string; gate_code: string; gate_name: string }>;
+  defaultGateId?: string;
 }
 
-export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualOpenModalProps) {
-  const [gateId, setGateId] = useState(gates[0]?.id || 'GATE-01');
+export default function ManualOpenModal({
+  isOpen,
+  onClose,
+  gates = [],
+  defaultGateId,
+}: ManualOpenModalProps) {
+  const [gateId, setGateId] = useState(defaultGateId || gates[0]?.id || 'GATE-01');
+  const [action, setAction] = useState<'open' | 'hold_open' | 'close'>('open');
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
 
+  useEffect(() => {
+    if (defaultGateId) {
+      setGateId(defaultGateId);
+    } else if (gates.length > 0 && !gateId) {
+      setGateId(gates[0].id);
+    }
+  }, [defaultGateId, gates, gateId]);
+
   if (!isOpen) return null;
+
+  const triggerLocalBridgeIfAvailable = async (
+    relayIndex: number,
+    commandType: 'open' | 'hold_open' | 'close',
+    gateCode: string,
+    note: string
+  ) => {
+    try {
+      const bridgeUrl =
+        (typeof window !== 'undefined' && window.localStorage.getItem('pup_bridge_url')) ||
+        'http://127.0.0.1:8085';
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 700);
+      await fetch(`${bridgeUrl.replace(/\/+$/, '')}/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          commandType,
+          relayIndex,
+          gateCode,
+          durationSec: 1,
+          card: 'MANUAL',
+          name: 'Guard Override',
+          note,
+          voice: commandType === 'close' ? 'Barrier Closing' : 'Manual Barrier Open',
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+    } catch {
+      // Local bridge not running in remote browser — Cloud Supabase queue handles actuation
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,24 +73,37 @@ export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualO
     setResult(null);
 
     try {
+      const targetGate = gateId || gates[0]?.id || 'GATE-01';
       const res = await fetch('/api/gate/open', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          gateId: gateId || gates[0]?.id || 'GATE-01',
+          gateId: targetGate,
+          action,
           reason: reason.trim(),
         }),
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to trigger gate open');
+      if (!res.ok) throw new Error(data.error || 'Failed to trigger gate barrier command');
 
-      setResult({ success: true, message: 'Barrier opened successfully and audit record created.' });
+      // Non-blocking fast-path to local LAN bridge if guard browser is on-site
+      await triggerLocalBridgeIfAvailable(
+        data.relayIndex ?? (String(targetGate).includes('02') ? 1 : 0),
+        action,
+        data.gateCode || 'GATE-01',
+        reason.trim()
+      );
+
+      setResult({
+        success: true,
+        message: 'Barrier command dispatched to Cloud Controller and audit log saved.',
+      });
       setTimeout(() => {
         setReason('');
         setResult(null);
         onClose();
-      }, 1800);
+      }, 1600);
     } catch (err: any) {
       setResult({ success: false, message: err.message || 'Error communicating with server.' });
     } finally {
@@ -67,7 +128,7 @@ export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualO
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
             <span>
-              All manual gate overrides are permanently logged with your user identity, timestamp, and audit reason.
+              All manual gate overrides are permanently logged and dispatched to the Cloud Controller(Plus) relay.
             </span>
           </div>
 
@@ -88,11 +149,52 @@ export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualO
                 ))
               ) : (
                 <>
-                  <option value="GATE-01">Main Entrance Barrier (GATE-01)</option>
-                  <option value="GATE-02">Main Exit Barrier (GATE-02)</option>
+                  <option value="GATE-01">Main Entrance Barrier - Lock A (GATE-01)</option>
+                  <option value="GATE-02">Main Exit Barrier - Lock B (GATE-02)</option>
                 </>
               )}
             </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              Hardware Relay Action
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setAction('open')}
+                className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  action === 'open'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Open (1s Pulse)
+              </button>
+              <button
+                type="button"
+                onClick={() => setAction('hold_open')}
+                className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  action === 'hold_open'
+                    ? 'border-amber-600 bg-amber-50 text-amber-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Hold Open
+              </button>
+              <button
+                type="button"
+                onClick={() => setAction('close')}
+                className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                  action === 'close'
+                    ? 'border-rose-600 bg-rose-50 text-rose-900'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Close Barrier
+              </button>
+            </div>
           </div>
 
           <div>
@@ -112,10 +214,16 @@ export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualO
           {result && (
             <div
               className={`rounded-xl p-3 text-xs font-semibold flex items-center gap-2 ${
-                result.success ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'
+                result.success
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-red-50 text-red-800 border border-red-200'
               }`}
             >
-              {result.success ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-red-600" />}
+              {result.success ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 text-red-600" />
+              )}
               <span>{result.message}</span>
             </div>
           )}
@@ -134,7 +242,7 @@ export default function ManualOpenModal({ isOpen, onClose, gates = [] }: ManualO
               disabled={loading || !reason.trim()}
               className="flex-1 rounded-xl bg-pup-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-pup-800 transition disabled:opacity-50"
             >
-              {loading ? 'Opening...' : 'Trigger Open Barrier'}
+              {loading ? 'Dispatching...' : 'Send Barrier Command'}
             </button>
           </div>
         </form>

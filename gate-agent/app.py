@@ -12,7 +12,7 @@ from barrier import BarrierController
 from sync import sync_students_down, sync_events_up
 
 DB_PATH = os.getenv("SQLITE_DB_PATH", "database.db")
-SERVER_URL = os.getenv("SERVER_URL", "https://pup-bataan-gate.netlify.app")
+SERVER_URL = os.getenv("SERVER_URL", "https://pupbarrier.netlify.app")
 GATE_SECRET = os.getenv("GATE_API_SECRET", "pup_bataan_gate_device_secret_secure_key_2026")
 GATE_CODE = os.getenv("GATE_CODE", "GATE-01")
 DIRECTION = os.getenv("GATE_DIRECTION", "entry")
@@ -92,7 +92,7 @@ def main():
                 if data.get("allowed"):
                     student = data.get("student", {})
                     print(f"[ONLINE AUTHORIZED] Access Granted for: {student.get('fullName')} ({student.get('studentNumber')})")
-                    barrier.open_gate(reason=f"Online scan: {token}")
+                    barrier.open_gate(reason=f"Online scan: {token}", card=student.get("studentNumber", token))
                 else:
                     print(f"[ONLINE DENIED] Access Denied: {data.get('reason')}")
             else:
@@ -114,7 +114,7 @@ def main():
 
             if row:
                 print(f"[OFFLINE AUTHORIZED] Student found in local database: {row[1]} ({row[0]})")
-                barrier.open_gate(reason=f"Offline scan: {row[0]}")
+                barrier.open_gate(reason=f"Offline scan: {row[0]}", card=row[0])
 
                 # Queue pending offline event for subsequent cloud upload
                 cur.execute("""

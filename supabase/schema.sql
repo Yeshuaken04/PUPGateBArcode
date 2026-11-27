@@ -490,3 +490,53 @@ ON CONFLICT (plate_number) DO NOTHING;
 INSERT INTO public.vehicles (student_id, plate_number, brand_model, vehicle_type, color, is_active)
 SELECT id, 'JKL-3456', 'Mitsubishi Mirage', 'car', 'Gray', TRUE FROM public.students WHERE student_number = '2023-11223'
 ON CONFLICT (plate_number) DO NOTHING;
+
+
+-- ============================================================================
+-- 13. CLOUD CONTROLLER (PLUS B) HARDWARE TELEMETRY & COMMAND QUEUE
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.hardware_controllers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  serial TEXT UNIQUE NOT NULL,
+  controller_id TEXT,
+  gate_code TEXT DEFAULT 'GATE-01',
+  protocol_mode TEXT DEFAULT 'http',
+  ip_address TEXT,
+  mac_address TEXT,
+  firmware_ver TEXT,
+  status_hex TEXT DEFAULT '00',
+  input_hex TEXT DEFAULT '0000',
+  temp1 NUMERIC,
+  hum1 NUMERIC,
+  temp2 NUMERIC,
+  hum2 NUMERIC,
+  last_heartbeat_at TIMESTAMPTZ DEFAULT NOW(),
+  raw_telemetry JSONB,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.hardware_commands (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  gate_code TEXT NOT NULL DEFAULT 'GATE-01',
+  controller_serial TEXT,
+  command_type TEXT NOT NULL DEFAULT 'open',
+  relay_index INTEGER NOT NULL DEFAULT 0,
+  acs_res TEXT DEFAULT '1',
+  duration_sec INTEGER DEFAULT 1,
+  payload_json JSONB,
+  source TEXT DEFAULT 'system',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'dispatched', 'acked', 'failed', 'expired')),
+  ack_message TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  dispatched_at TIMESTAMPTZ,
+  acked_at TIMESTAMPTZ
+);
+
+ALTER TABLE public.hardware_controllers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hardware_commands ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Hardware controllers readable by authenticated users" ON public.hardware_controllers
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Hardware commands readable by authenticated users" ON public.hardware_commands
+  FOR SELECT TO authenticated USING (true);

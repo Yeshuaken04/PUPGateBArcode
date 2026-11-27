@@ -17,6 +17,7 @@ export const ScanRequestSchema = z.object({
 export const ManualOpenSchema = z.object({
   gateId: z.string().min(1, 'Gate ID is required'),
   reason: z.string().min(3, 'A valid reason is required for manual override'),
+  action: z.enum(['open', 'close', 'hold_open', 'emergency_open']).optional().default('open'),
 });
 
 // Strict Student & Faculty Registration Schema

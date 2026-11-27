@@ -136,6 +136,26 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {/* Cloud Controller(Plus) B Integration Guide */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-pup-700" />
+            <span>Cloud Online 2-Ways Controller (Plus B Edition) Integration</span>
+          </h3>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Physical barrier relays (<code className="font-mono font-bold text-slate-800">In lock / Relay 0</code> for Entrance{' '}
+            <code className="font-mono">GATE-01</code>, <code className="font-mono font-bold text-slate-800">Out lock / Relay 1</code>{' '}
+            for Exit <code className="font-mono">GATE-02</code>) connect via either the local Node.js Hardware Bridge (
+            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-pup-800">
+              start-barrier-bridge.bat
+            </code>{' '}
+            — supports bidirectional TCP port <code className="font-mono">8001</code>/<code className="font-mono">8000</code> and LAN HTTP port{' '}
+            <code className="font-mono">8080</code>) or Next.js HTTP endpoints (<code className="font-mono">/data/Acs.aspx?method=GetStatus&amp;</code> and{' '}
+            <code className="font-mono">/data/Acs.aspx?method=SearchCardAcs&amp;</code>). Optional AES-128 key variable:{' '}
+            <code className="font-mono font-bold text-pup-800">CLOUD_CONTROLLER_AES_KEY</code>.
+          </p>
+        </div>
+
         {/* Database Migration Instructions */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">

@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyDeviceAuth } from '@/lib/gate/security';
 import { ScanRequestSchema } from '@/lib/validation/schemas';
+import { addPacketTrace, enqueueControllerCommand, inferRelayIndex } from '@/lib/controller/store';
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Authenticate Hardware Device (Raspberry Pi / ESP32)
+    // 1. Authenticate Hardware Device / Live Terminal
     const authResult = verifyDeviceAuth(request);
     if (!authResult.authorized) {
       return NextResponse.json(
@@ -71,6 +72,29 @@ export async function POST(request: NextRequest) {
           last_scan_at: new Date().toISOString(),
         });
 
+        const relayIndex = direction === 'exit' ? 1 : inferRelayIndex(gateCode);
+        const fullName = `${student.first_name} ${student.last_name}`.trim();
+        const cmd = await enqueueControllerCommand({
+          gateCode,
+          commandType: 'open',
+          relayIndex,
+          durationSec: 1,
+          card: student.student_number,
+          name: fullName,
+          note: direction === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
+          voice: direction === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you, drive safely',
+          lcdPage: 6,
+          lcdDelaySec: 5,
+          source: 'webcam_scan',
+        });
+
+        addPacketTrace({
+          direction: 'tx',
+          protocol: 'bridge',
+          summary: `Scan Dispatch -> ${gateCode} (Lock ${relayIndex === 1 ? 'B' : 'A'}) Card=${student.student_number}`,
+          payload: JSON.stringify(cmd),
+        });
+
         return NextResponse.json({
           allowed: true,
           action: 'OPEN',
@@ -78,12 +102,14 @@ export async function POST(request: NextRequest) {
           student: {
             id: student.id,
             studentNumber: student.student_number,
-            fullName: `${student.first_name} ${student.last_name}`,
+            fullName,
             course: student.course,
             status: student.status,
           },
           gate: { code: gateCode, direction },
           deviceEventId: eventId,
+          hardwareCommandId: cmd.id,
+          relayIndex,
           timestamp: new Date().toISOString(),
         });
       }
@@ -96,8 +122,39 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 4. Return Processed Transaction Result
-    return NextResponse.json(data);
+    // 4. If allowed via RPC, dispatch physical Cloud Controller barrier open command
+    let hardwareCommandId: string | undefined;
+    const relayIndex = direction === 'exit' ? 1 : inferRelayIndex(gateCode);
+
+    if (data?.allowed) {
+      const cmd = await enqueueControllerCommand({
+        gateCode,
+        commandType: 'open',
+        relayIndex,
+        durationSec: 1,
+        card: data.student?.studentNumber || credential.trim(),
+        name: data.student?.fullName || 'Authorized',
+        note: direction === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
+        voice: direction === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you, drive safely',
+        lcdPage: 6,
+        lcdDelaySec: 5,
+        source: 'webcam_scan',
+      });
+      hardwareCommandId = cmd.id;
+
+      addPacketTrace({
+        direction: 'tx',
+        protocol: 'bridge',
+        summary: `Scan Dispatch -> ${gateCode} (Lock ${relayIndex === 1 ? 'B' : 'A'}) Card=${data.student?.studentNumber || credential}`,
+        payload: JSON.stringify(cmd),
+      });
+    }
+
+    return NextResponse.json({
+      ...data,
+      hardwareCommandId,
+      relayIndex,
+    });
   } catch (err: any) {
     console.error('[SCAN_API_EXCEPTION]', err);
     return NextResponse.json(
