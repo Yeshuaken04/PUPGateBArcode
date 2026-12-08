@@ -5,8 +5,7 @@
 -- ============================================================================
 
 -- 1. FIX: Function Search Path Mutable
--- Nilalagyan ng fixed search_path = public ang bawat function upang maiwasan
--- ang search_path hijacking vulnerabilities.
+-- Nilalagyan ng fixed search_path = public ang bawat function upang maiwasan ang search_path hijacking vulnerabilities.
 ALTER FUNCTION public.current_user_role() SET search_path = public;
 ALTER FUNCTION public.handle_new_user() SET search_path = public;
 ALTER FUNCTION public.process_gate_scan(TEXT, TEXT, TEXT, TEXT, TEXT, TIMESTAMPTZ) SET search_path = public;

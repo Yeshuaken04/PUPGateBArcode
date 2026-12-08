@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
+import { useSession } from '@/components/providers/SessionProvider';
+import { useToast } from '@/components/providers/ToastProvider';
 import {
   Search,
   LogIn,
@@ -38,6 +40,8 @@ function AccessLogsContent() {
   const [dateFilter, setDateFilter] = useState<'all' | 'today'>('all');
   const [logs, setLogs] = useState<AccessLog[]>([]);
   const [loading, setLoading] = useState(false);
+  const { can } = useSession();
+  const toast = useToast();
 
   // Sync mode with URL parameter if it changes
   useEffect(() => {
@@ -76,7 +80,7 @@ function AccessLogsContent() {
       if (!res.ok) throw new Error(json.error || 'Failed to delete log.');
       loadLogs();
     } catch (err: any) {
-      alert(err?.message || 'Error while deleting log');
+      toast.error('Could not delete log', err?.message);
     }
   };
 
@@ -540,13 +544,13 @@ function AccessLogsContent() {
 
                         {/* Action Delete */}
                         <td className="whitespace-nowrap px-3.5 py-3 text-right">
-                          <button
+                          {can('deleteLogs') && <button
                             onClick={() => handleDeleteLog(log.id)}
                             title="Delete Log"
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </button>}
                         </td>
                       </tr>
                     );

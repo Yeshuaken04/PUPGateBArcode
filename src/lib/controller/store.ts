@@ -1,3 +1,4 @@
+import { pgrstQuote } from '@/lib/utils';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   CLOUD_CONTROLLER_DEFAULTS,
@@ -214,7 +215,7 @@ export async function recordControllerHeartbeat(input: {
     await supabase
       .from('gates')
       .update({ last_seen_at: nowIso })
-      .or(`device_id.eq.${serial},device_id.eq.${controllerId},gate_code.eq.${gateCode}`);
+      .or(`device_id.eq.${pgrstQuote(serial)},device_id.eq.${pgrstQuote(controllerId)},gate_code.eq.${pgrstQuote(gateCode)}`);
 
     // If hardware_controllers exists, upsert rich telemetry
     if (memStore.hasHardwareTables !== false) {

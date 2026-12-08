@@ -17,3 +17,6 @@ hardware-bridge/offline_cache.json
 gate-agent/config.env
 gate-agent/database.db
 gate-agent/__pycache__/
+
+# TypeScript incremental cache
+tsconfig.tsbuildinfo

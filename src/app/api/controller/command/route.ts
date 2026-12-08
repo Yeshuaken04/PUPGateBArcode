@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireUser, clientIp } from '@/lib/auth/session';
+import { writeAudit } from '@/lib/audit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
   addPacketTrace,
@@ -27,38 +28,25 @@ const ALLOWED_COMMANDS: ControllerCommandType[] = [
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    let profileId = user?.id || null;
-    if (user && !authError) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, active')
-        .eq('id', user.id)
-        .single();
-
-      if (!profile || !profile.active) {
-        return NextResponse.json({ error: 'User profile inactive or not found' }, { status: 403 });
-      }
-      if (!['super_admin', 'admin', 'guard'].includes(profile.role)) {
-        return NextResponse.json({ error: 'Unauthorized role permissions' }, { status: 403 });
-      }
-    }
+    const auth = await requireUser('manualOpenGate');
+    if (!auth.ok) return auth.response;
+    const profileId = auth.ctx.userId;
 
     const body = await request.json().catch(() => ({}));
     const commandType = String(body.commandType || 'open') as ControllerCommandType;
     if (!ALLOWED_COMMANDS.includes(commandType)) {
       return NextResponse.json({ error: 'Invalid controller commandType' }, { status: 400 });
     }
+    // Maintenance commands (restart, fire/alarm, lock) are restricted to gate managers.
+    const OPERATOR_COMMANDS: ControllerCommandType[] = ['open', 'close', 'hold_open', 'lcd_voice'];
+    if (!OPERATOR_COMMANDS.includes(commandType) && !['super_admin', 'admin'].includes(auth.ctx.role)) {
+      return NextResponse.json({ error: 'Only administrators can send this controller command' }, { status: 403 });
+    }
 
     const gateCode = String(body.gateCode || (body.relayIndex === 1 ? 'GATE-02' : 'GATE-01')).toUpperCase();
     const relayIndex = inferRelayIndex(gateCode, body.relayIndex);
     const reason = String(body.reason || `Manual ${commandType} trigger`).trim();
-    const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+    const ip = clientIp(request);
 
     const adminClient = getAdminClient();
     const { data: gRow } = await adminClient
@@ -118,6 +106,14 @@ export async function POST(request: NextRequest) {
       protocol: 'bridge',
       summary: `Queued ${commandType.toUpperCase()} for ${gateCode} (Lock ${relayIndex === 1 ? 'B / Out' : relayIndex === 2 ? 'Alarm' : 'A / In'})`,
       payload: JSON.stringify(queued),
+    });
+
+    await writeAudit(auth.ctx, {
+      action: `controller.${commandType}`,
+      targetType: 'gate',
+      targetId: gateCode,
+      details: { reason, relayIndex },
+      ip,
     });
 
     return NextResponse.json({

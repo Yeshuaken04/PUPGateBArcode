@@ -1,17 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { requireUser, clientIp } from '@/lib/auth/session';
+import { writeAudit } from '@/lib/audit';
+import { StudentFormSchema } from '@/lib/validation/schemas';
+
+const MAX_ROWS = 5000;
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser('manageStudents');
+  if (!auth.ok) return auth.response;
   try {
-    const body = await request.json();
-    const { students, vehicles } = body;
+    const body = await request.json().catch(() => null);
+    const { students: rawStudents, vehicles } = body || {};
 
-    if (!Array.isArray(students) || students.length === 0) {
+    if (!Array.isArray(rawStudents) || rawStudents.length === 0) {
       return NextResponse.json(
         { error: 'No valid student records received.' },
         { status: 400 }
       );
     }
+    if (rawStudents.length > MAX_ROWS) {
+      return NextResponse.json({ error: `Too many rows (max ${MAX_ROWS} per upload).` }, { status: 413 });
+    }
+
+    // Server-side validation: never trust client-parsed spreadsheet rows.
+    // Only whitelisted columns reach the database; duplicates inside the file are collapsed.
+    const rowErrors: Array<{ row: number; student_number?: string; errors: Record<string, string[] | undefined> }> = [];
+    const byNumber = new Map<string, any>();
+    rawStudents.forEach((raw: any, idx: number) => {
+      const parsed = StudentFormSchema.safeParse(raw);
+      if (!parsed.success) {
+        rowErrors.push({ row: idx + 1, student_number: raw?.student_number, errors: parsed.error.flatten().fieldErrors });
+        return;
+      }
+      const d = parsed.data;
+      byNumber.set(d.student_number, {
+        student_number: d.student_number,
+        first_name: d.first_name,
+        middle_name: d.middle_name ?? null,
+        last_name: d.last_name,
+        person_type: d.person_type,
+        department: d.department ?? null,
+        course: d.course ?? null,
+        year_level: d.year_level ?? null,
+        section: d.section ?? null,
+        contact_number: d.contact_number ?? null,
+        rfid_uid: d.rfid_uid || null,
+        qr_code: d.qr_code || null,
+        status: d.status,
+      });
+    });
+    if (rowErrors.length > 0) {
+      return NextResponse.json(
+        {
+          error: `${rowErrors.length} row(s) failed server validation; nothing was imported. First problem — row ${rowErrors[0].row} (${rowErrors[0].student_number ?? 'no ID'}): ${Object.entries(rowErrors[0].errors).map(([k, v]) => `${k}: ${(v || []).join(', ')}`).join('; ')}`,
+          rowErrors: rowErrors.slice(0, 50),
+        },
+        { status: 400 }
+      );
+    }
+    const students = Array.from(byNumber.values());
 
     const supabase = getAdminClient();
 
@@ -71,6 +119,13 @@ export async function POST(request: NextRequest) {
         }
       }
     }
+
+    await writeAudit(auth.ctx, {
+      action: 'students.bulk_import',
+      targetType: 'student',
+      details: { students: upsertedStudents.length, vehicles: upsertedVehiclesCount },
+      ip: clientIp(request),
+    });
 
     return NextResponse.json({
       success: true,

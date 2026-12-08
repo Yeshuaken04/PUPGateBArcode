@@ -1,17 +1,18 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { KeyRound, ShieldCheck, AlertCircle, ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
-const DEMO_ACCOUNTS = [
-  { username: 'admin', password: 'PUPBataan@123', full_name: 'System Administrator', role: 'admin', email: 'admin@pup.edu.ph' },
-  { username: 'guard', password: 'guard123', full_name: 'PUP Campus Security Guard', role: 'guard', email: 'guard@pup.edu.ph' },
-];
+/** Only allow same-site relative redirects (prevents open-redirect phishing). */
+function safeRedirect(target: string | null): string {
+  if (!target || !target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\') || target.startsWith('/login')) {
+    return '/dashboard';
+  }
+  return target;
+}
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,65 +20,50 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
     setError(null);
 
     const cleanUser = username.trim().toLowerCase();
-    const cleanPass = password.trim();
-
-    if (!cleanUser || !cleanPass) {
-      setError('Please enter a username and password.');
-      setBusy(false);
+    if (!cleanUser || !password) {
+      setError('Please enter your username or email and password.');
       return;
     }
 
+    setBusy(true);
     try {
-      // 1. Check authorized system accounts
-      const matched = DEMO_ACCOUNTS.find(
-        (a) => (a.username.toLowerCase() === cleanUser || a.email.toLowerCase() === cleanUser) && a.password === cleanPass
-      );
+      const supabase = createClient();
+      const email = cleanUser.includes('@') ? cleanUser : `${cleanUser}@pup.edu.ph`;
+      const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
 
-      if (matched) {
-        document.cookie = `pup_gate_demo_session=${matched.role}; path=/; max-age=86400; SameSite=Lax`;
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('pup_gate_token', `local-session-${Date.now()}`);
-          localStorage.setItem('pup_gate_user', JSON.stringify({
-            id: matched.username,
-            full_name: matched.full_name,
-            role: matched.role,
-            email: matched.email,
-          }));
-        }
-        router.push('/dashboard');
+      if (authError) {
+        setError(
+          /fetch|network/i.test(authError.message)
+            ? 'Cannot reach the authentication server. Check your internet connection.'
+            : 'Invalid username or password.'
+        );
         return;
       }
 
-      // 2. Try Supabase Auth
-      try {
-        const supabase = createClient();
-        const emailToTry = cleanUser.includes('@') ? cleanUser : `${cleanUser}@pup.edu.ph`;
-        const { data, error: authError } = await supabase.auth.signInWithPassword({
-          email: emailToTry,
-          password: cleanPass,
-        });
-
-        if (!authError && data?.user) {
-          document.cookie = `pup_gate_demo_session=admin; path=/; max-age=86400; SameSite=Lax`;
-          router.push('/dashboard');
-          return;
-        }
-      } catch {
-        // ignore Supabase connectivity issues and fallback
+      // Server-verified role/status check (also rejects deactivated accounts)
+      const me = await fetch('/api/me', { cache: 'no-store' });
+      if (!me.ok) {
+        await supabase.auth.signOut();
+        setError(
+          me.status === 401
+            ? 'This account is deactivated or has no assigned role. Contact a system administrator.'
+            : 'Signed in, but your profile could not be loaded. Please try again.'
+        );
+        return;
       }
 
-      setError('Invalid username or password. Please verify your campus credentials.');
+      const params = new URLSearchParams(window.location.search);
+      // Full navigation so every provider initialises with the new session
+      window.location.assign(safeRedirect(params.get('redirectTo')));
     } catch (err: any) {
-      setError(err?.message || 'Login failed. Please check your credentials.');
+      setError(err?.message || 'Login failed. Please try again.');
     } finally {
       setBusy(false);
     }
   };
-
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_#9b1022_0%,_#6f0010_35%,_#250307_100%)] p-4 sm:p-6 md:p-8 flex items-center justify-center">
@@ -179,7 +165,7 @@ export default function LoginPage() {
 
             {/* Error Message */}
             {error && (
-              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
+              <div role="alert" className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-semibold text-rose-800">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{error}</span>
               </div>
@@ -193,6 +179,8 @@ export default function LoginPage() {
               <input
                 type="text"
                 required
+                autoComplete="username"
+                autoFocus
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="admin or user@pup.edu.ph"
@@ -208,6 +196,7 @@ export default function LoginPage() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"

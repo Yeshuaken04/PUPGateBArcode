@@ -22,9 +22,10 @@ import {
   Power,
   AlertTriangle,
 } from 'lucide-react';
-import ManualOpenModal from '@/components/ManualOpenModal';
+import dynamic from 'next/dynamic';
+const ManualOpenModal = dynamic(() => import('@/components/ManualOpenModal'), { ssr: false });
 import { createClient } from '@/lib/supabase/client';
-import { HARDWARE_PINOUT } from '@/lib/controller/protocol';
+import { HARDWARE_PINOUT } from '@/lib/controller/pinout';
 
 interface BridgeStatus {
   ok: boolean;
@@ -132,7 +133,7 @@ export default function GatesPage() {
 
   useEffect(() => {
     loadAllStatus();
-    const interval = setInterval(loadAllStatus, 4000);
+    const interval = setInterval(() => { if (!document.hidden) loadAllStatus(); }, 5000);
     return () => clearInterval(interval);
   }, [loadAllStatus]);
 

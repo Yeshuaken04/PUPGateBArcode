@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
-import BulkUploadModal from '@/components/BulkUploadModal';
+import dynamic from 'next/dynamic';
+import { useSession } from '@/components/providers/SessionProvider';
+import { useToast } from '@/components/providers/ToastProvider';
+
+const BulkUploadModal = dynamic(() => import('@/components/BulkUploadModal'), { ssr: false });
 import BarcodeRenderer from '@/components/BarcodeRenderer';
 import {
   Users,
@@ -40,34 +44,18 @@ export default function StudentsPage() {
   const [barcodeModal, setBarcodeModal] = useState<Student | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [currentUserRole, setCurrentUserRole] = useState<'super_admin' | 'admin' | 'faculty' | 'guard' | 'viewer'>('admin');
+  const { user, can } = useSession();
+  const toast = useToast();
+  const currentUserRole = user?.role ?? 'viewer';
+  const canEdit = can('manageVisitors');
+  const canDelete = can('deleteStudents');
 
-  // Detect current user role on mount and set appropriate filter
+  // Guards work with visitor passes by default
   useEffect(() => {
-    async function checkRole() {
-      try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-          if (profile?.role) {
-            const role = profile.role as any;
-            setCurrentUserRole(role);
-            if (role === 'guard') setTypeFilter('visitor');
-            return;
-          }
-        }
-        if (typeof document !== 'undefined') {
-          const match = document.cookie.match(/pup_gate_demo_session=([^;]+)/);
-          if (match && match[1]) {
-            const role = match[1] as any;
-            setCurrentUserRole(role);
-            if (role === 'guard') setTypeFilter('visitor');
-          }
-        }
-      } catch {}
-    }
-    checkRole();
+    if (currentUserRole === 'guard') setTypeFilter('visitor');
+  }, [currentUserRole]);
+
+  useEffect(() => {
 
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -202,7 +190,7 @@ export default function StudentsPage() {
 
   const handleEdit = (s: Student) => {
     if (currentUserRole === 'guard' && s.person_type !== 'visitor') {
-      alert('As Gate Guard, you are only authorized to modify Visitor Pass records.');
+      toast.warning('Not allowed', 'Guards can only modify visitor pass records.');
       return;
     }
     const isVisitor = s.person_type === 'visitor';
@@ -391,9 +379,10 @@ export default function StudentsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to delete record.');
+      toast.success('Record deleted', studentName);
       loadStudents();
     } catch (err: any) {
-      alert(err?.message || 'Error while deleting record.');
+      toast.error('Could not delete record', err?.message);
     }
   };
 
@@ -463,7 +452,7 @@ export default function StudentsPage() {
             </button>
 
             {/* Bulk Upload Button (Hidden for Guard) */}
-            {currentUserRole !== 'guard' && (
+            {can('manageStudents') && (
               <button
                 onClick={() => setBulkModalOpen(true)}
                 className="flex items-center gap-1.5 rounded-xl border border-pup-200 bg-pup-50 px-3.5 py-2.5 text-xs font-bold text-pup-900 shadow-sm hover:bg-pup-100 transition"
@@ -474,13 +463,13 @@ export default function StudentsPage() {
             )}
 
             {/* Single Add Button */}
-            <button
+            {canEdit && <button
               onClick={() => handleOpenAdd()}
               className="flex items-center gap-1.5 rounded-xl bg-pup-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-pup-800 transition"
             >
               <Plus className="h-4 w-4" />
               <span>{currentUserRole === 'guard' ? 'Issue Visitor Pass' : 'Register Profile'}</span>
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -595,7 +584,7 @@ export default function StudentsPage() {
                           >
                             <Barcode className="h-4 w-4" />
                           </button>
-                          {currentUserRole === 'guard' && s.person_type !== 'visitor' ? (
+                          {!canEdit ? null : currentUserRole === 'guard' && s.person_type !== 'visitor' ? (
                             <span className="text-[10px] font-semibold text-slate-400 italic px-2">
                               Protected
                             </span>
@@ -608,7 +597,7 @@ export default function StudentsPage() {
                               >
                                 <Edit className="h-4 w-4" />
                               </button>
-                              {(currentUserRole === 'admin' || currentUserRole === 'super_admin') && (
+                              {canDelete && (
                                 <button
                                   onClick={() => handleDeleteStudent(s.id, `${s.first_name} ${s.last_name}`)}
                                   title="Delete Record"
@@ -1299,13 +1288,15 @@ export default function StudentsPage() {
       )}
 
       {/* Bulk Upload Modal */}
-      <BulkUploadModal
-        isOpen={bulkModalOpen}
-        onClose={() => setBulkModalOpen(false)}
-        onSuccess={() => {
-          loadStudents();
-        }}
-      />
+      {bulkModalOpen && (
+        <BulkUploadModal
+          isOpen={bulkModalOpen}
+          onClose={() => setBulkModalOpen(false)}
+          onSuccess={() => {
+            loadStudents();
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }

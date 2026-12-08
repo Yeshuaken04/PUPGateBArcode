@@ -2,10 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { StudentFormSchema } from '@/lib/validation/schemas';
 import { isValidUUID } from '@/lib/utils';
+import { requireUser, clientIp } from '@/lib/auth/session';
+import { hasPermission } from '@/lib/auth/roles';
+import { writeAudit } from '@/lib/audit';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+function dbError(error: { code?: string; message: string }, fallback = 500) {
+  if (error.code === '23505') {
+    return NextResponse.json(
+      { error: 'A record with the same ID number, RFID, QR code or plate number already exists.' },
+      { status: 409 }
+    );
+  }
+  return NextResponse.json({ error: error.message }, { status: fallback });
+}
+
 export async function GET() {
+  const auth = await requireUser('viewStudents');
+  if (!auth.ok) return auth.response;
   try {
     const supabase = getAdminClient();
     const { data, error } = await supabase
@@ -34,8 +49,14 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser('manageVisitors');
+  if (!auth.ok) return auth.response;
+  const canManageAll = hasPermission(auth.ctx.role, 'manageStudents');
   try {
-    const json = await request.json();
+    const json = await request.json().catch(() => null);
+    if (!json || typeof json !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
     const { id, vehicle, delete_vehicle_id, ...dataToValidate } = json;
 
     const validationResult = StudentFormSchema.safeParse(dataToValidate);
@@ -51,6 +72,14 @@ export async function POST(request: NextRequest) {
 
     const validData = validationResult.data;
     const supabase = getAdminClient();
+
+    // Guards may only register/update visitor passes.
+    if (!canManageAll && validData.person_type !== 'visitor') {
+      return NextResponse.json(
+        { error: 'Your role can only register or update visitor passes.' },
+        { status: 403 }
+      );
+    }
 
     const payload = {
       student_number: validData.student_number,
@@ -70,6 +99,19 @@ export async function POST(request: NextRequest) {
 
     let savedStudent: any = null;
 
+    if (!canManageAll) {
+      const lookup = id && isValidUUID(id)
+        ? supabase.from('students').select('person_type').eq('id', id)
+        : supabase.from('students').select('person_type').eq('student_number', payload.student_number);
+      const { data: existingRow } = await lookup.maybeSingle();
+      if (existingRow && existingRow.person_type !== 'visitor') {
+        return NextResponse.json(
+          { error: 'Your role cannot modify non-visitor records.' },
+          { status: 403 }
+        );
+      }
+    }
+
     if (id && isValidUUID(id)) {
       const { data, error } = await supabase
         .from('students')
@@ -80,7 +122,7 @@ export async function POST(request: NextRequest) {
 
       if (error) {
         console.error('[STUDENT_UPDATE_ERROR]', error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return dbError(error);
       }
       savedStudent = data;
     } else {
@@ -101,7 +143,7 @@ export async function POST(request: NextRequest) {
 
         if (error) {
           console.error('[STUDENT_UPDATE_BY_NUM_ERROR]', error);
-          return NextResponse.json({ error: error.message }, { status: 500 });
+          return dbError(error);
         }
         savedStudent = data;
       } else {
@@ -113,7 +155,7 @@ export async function POST(request: NextRequest) {
 
         if (error) {
           console.error('[STUDENT_INSERT_ERROR]', error);
-          return NextResponse.json({ error: error.message }, { status: 500 });
+          return dbError(error);
         }
         savedStudent = data;
       }
@@ -122,7 +164,13 @@ export async function POST(request: NextRequest) {
     // Handle Vehicle pass if provided or requested to delete
     if (savedStudent?.id) {
       if (delete_vehicle_id && isValidUUID(delete_vehicle_id)) {
-        await supabase.from('vehicles').delete().eq('id', delete_vehicle_id);
+        // Only delete a vehicle that belongs to this person
+        const { error: delErr } = await supabase
+          .from('vehicles')
+          .delete()
+          .eq('id', delete_vehicle_id)
+          .eq('student_id', savedStudent.id);
+        if (delErr) return dbError(delErr);
       }
 
       if (vehicle && vehicle.plate_number && vehicle.plate_number.trim()) {
@@ -136,11 +184,29 @@ export async function POST(request: NextRequest) {
         };
 
         if (vehicle.id && isValidUUID(vehicle.id)) {
-          await supabase.from('vehicles').update(vehiclePayload).eq('id', vehicle.id);
+          const { error: vErr } = await supabase
+            .from('vehicles')
+            .update(vehiclePayload)
+            .eq('id', vehicle.id)
+            .eq('student_id', savedStudent.id);
+          if (vErr) return dbError(vErr);
         } else {
-          await supabase
+          // Refuse to silently re-assign a plate that is registered to someone else
+          const { data: plateOwner } = await supabase
+            .from('vehicles')
+            .select('student_id')
+            .eq('plate_number', vehiclePayload.plate_number)
+            .maybeSingle();
+          if (plateOwner && plateOwner.student_id !== savedStudent.id) {
+            return NextResponse.json(
+              { error: `Plate ${vehiclePayload.plate_number} is already registered to another person.` },
+              { status: 409 }
+            );
+          }
+          const { error: vErr } = await supabase
             .from('vehicles')
             .upsert(vehiclePayload, { onConflict: 'plate_number' });
+          if (vErr) return dbError(vErr);
         }
       }
     }
@@ -163,6 +229,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const auth = await requireUser('deleteStudents');
+  if (!auth.ok) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -186,6 +254,12 @@ export async function DELETE(request: NextRequest) {
       }
     }
 
+    await writeAudit(auth.ctx, {
+      action: 'student.delete',
+      targetType: 'student',
+      targetId: id,
+      ip: clientIp(request),
+    });
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Server error' }, { status: 500 });

@@ -1,6 +1,8 @@
+import { pgrstQuote } from '@/lib/utils';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { verifyDeviceAuth } from '@/lib/gate/security';
+import { requireUser } from '@/lib/auth/session';
 import {
   aes128EcbDecrypt,
   aes128EcbEncryptHex,
@@ -336,7 +338,7 @@ async function handleAccessRequestMethod(
       const { data: student } = await supabase
         .from('students')
         .select('*')
-        .or(`rfid_uid.eq.${norm},qr_code.eq.${norm},student_number.eq.${norm}`)
+        .or(`rfid_uid.eq.${pgrstQuote(norm)},qr_code.eq.${pgrstQuote(norm)},student_number.eq.${pgrstQuote(norm)}`)
         .eq('status', 'active')
         .limit(1)
         .maybeSingle();
@@ -410,6 +412,8 @@ async function routeControllerRequest(request: NextRequest): Promise<NextRespons
 
     // 3. UI Diagnostics Overview
     if (actionParam === 'status' && request.method === 'GET') {
+      const auth = await requireUser('manualOpenGate');
+      if (!auth.ok) return auth.response;
       const overview = await getControllersOverview();
       return NextResponse.json({ success: true, data: overview });
     }
@@ -469,6 +473,8 @@ async function routeControllerRequest(request: NextRequest): Promise<NextRespons
 
     // Default telemetry snapshot for GET without method/action
     if (request.method === 'GET') {
+      const auth = await requireUser('manageGates');
+      if (!auth.ok) return auth.response;
       const overview = await getControllersOverview();
       return NextResponse.json({
         success: true,

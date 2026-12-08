@@ -1,5 +1,7 @@
+import { pgrstQuote } from '@/lib/utils';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { requireUser, clientIp } from '@/lib/auth/session';
+import { writeAudit } from '@/lib/audit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { ManualOpenSchema } from '@/lib/validation/schemas';
 import {
@@ -11,27 +13,11 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Verify User Authentication via Session Cookies
-    const supabase = await createClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-
-    let profileId = user?.id || null;
-
-    if (user && !authError) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role, active')
-        .eq('id', user.id)
-        .single();
-
-      if (!profile || !profile.active) {
-        return NextResponse.json({ error: 'User profile inactive or not found' }, { status: 403 });
-      }
-
-      if (!['super_admin', 'admin', 'guard'].includes(profile.role)) {
-        return NextResponse.json({ error: 'Unauthorized: insufficient role permissions' }, { status: 403 });
-      }
-    }
+    // 1. Require an authenticated operator. Previously an anonymous request
+    //    (no session at all) skipped the role check and could open the barrier.
+    const auth = await requireUser('manualOpenGate');
+    if (!auth.ok) return auth.response;
+    const profileId = auth.ctx.userId;
 
     // 2. Validate Request Body
     const json = await request.json().catch(() => ({}));
@@ -44,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { gateId, reason, action } = parse.data;
-    const ip = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+    const ip = clientIp(request);
     const adminClient = getAdminClient();
 
     // Safely resolve gateId & gate_code
@@ -57,7 +43,7 @@ export async function POST(request: NextRequest) {
       const { data: g } = await adminClient
         .from('gates')
         .select('id, gate_code, device_id')
-        .or(`gate_code.eq.${gateId},device_id.eq.${gateId}`)
+        .or(`gate_code.eq.${pgrstQuote(gateId)},device_id.eq.${pgrstQuote(gateId)}`)
         .limit(1)
         .maybeSingle();
 
@@ -148,6 +134,14 @@ export async function POST(request: NextRequest) {
       protocol: 'bridge',
       summary: `Manual ${hwCommandType.toUpperCase()} -> ${resolvedGateCode} (Lock ${relayIndex === 1 ? 'B' : 'A'})`,
       payload: JSON.stringify(hwCommand),
+    });
+
+    await writeAudit(auth.ctx, {
+      action: `gate.manual_${hwCommandType}`,
+      targetType: 'gate',
+      targetId: resolvedGateCode,
+      details: { reason },
+      ip,
     });
 
     return NextResponse.json({

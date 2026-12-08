@@ -2,10 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { VehicleFormSchema } from '@/lib/validation/schemas';
 import { isValidUUID } from '@/lib/utils';
+import { requireUser, clientIp } from '@/lib/auth/session';
+import { writeAudit } from '@/lib/audit';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
+  const auth = await requireUser('viewStudents');
+  if (!auth.ok) return auth.response;
   try {
     const supabase = getAdminClient();
     const { data, error } = await supabase
@@ -34,8 +38,13 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await requireUser('manageVehicles');
+  if (!auth.ok) return auth.response;
   try {
-    const json = await request.json();
+    const json = await request.json().catch(() => null);
+    if (!json || typeof json !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
     const { id, ...dataToValidate } = json;
 
     const validationResult = VehicleFormSchema.safeParse(dataToValidate);
@@ -112,12 +121,14 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const auth = await requireUser('manageVehicles');
+  if (!auth.ok) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 });
+    if (!id || !isValidUUID(id)) {
+      return NextResponse.json({ error: 'A valid vehicle ID is required' }, { status: 400 });
     }
 
     const supabase = getAdminClient();
@@ -126,6 +137,7 @@ export async function DELETE(request: NextRequest) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
+    await writeAudit(auth.ctx, { action: 'vehicle.delete', targetType: 'vehicle', targetId: id, ip: clientIp(request) });
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

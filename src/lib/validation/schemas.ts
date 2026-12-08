@@ -1,22 +1,28 @@
 import { z } from 'zod';
 
 // Strict regexes
-const NAME_REGEX = /^[a-zA-Z\s.,'-]+$/;
+// Unicode letters so names like Peña, Muñoz, Dela Cruz validate correctly
+const NAME_REGEX = /^[\p{L}\p{M}\s.,'-]+$/u;
 const ID_NUMBER_REGEX = /^[A-Za-z0-9][A-Za-z0-9-]{1,28}[A-Za-z0-9]$/;
 const PHONE_REGEX = /^(09|\+639)\d{9}$/;
 const PLATE_REGEX = /^[A-Za-z0-9]{2,4}[-\s]?[A-Za-z0-9]{3,5}$/;
 
 export const ScanRequestSchema = z.object({
-  credential: z.string().min(1, 'Credential (RFID or QR) is required'),
+  credential: z
+    .string()
+    .trim()
+    .min(1, 'Credential (RFID or QR) is required')
+    .max(128, 'Credential is too long')
+    .regex(/^[ -~]+$/, 'Credential contains unsupported characters'),
   type: z.enum(['rfid', 'qr', 'manual', 'plate', 'barcode']).default('rfid'),
-  gateCode: z.string().min(1, 'Gate code is required'),
+  gateCode: z.string().trim().min(1, 'Gate code is required').max(32).regex(/^[A-Za-z0-9_-]+$/, 'Invalid gate code'),
   direction: z.enum(['entry', 'exit']).default('entry'),
   deviceEventId: z.string().optional(),
 });
 
 export const ManualOpenSchema = z.object({
   gateId: z.string().min(1, 'Gate ID is required'),
-  reason: z.string().min(3, 'A valid reason is required for manual override'),
+  reason: z.string().trim().min(3, 'A valid reason is required for manual override').max(300),
   action: z.enum(['open', 'close', 'hold_open', 'emergency_open']).optional().default('open'),
 });
 
@@ -155,5 +161,5 @@ export const SyncOfflineEventsSchema = z.object({
       direction: z.enum(['entry', 'exit']),
       scanned_at: z.string(),
     })
-  ),
+  ).max(500),
 });

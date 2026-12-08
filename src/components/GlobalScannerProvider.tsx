@@ -1,31 +1,63 @@
 'use client';
 
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-} from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
-import { BarcodeFormat, DecodeHintType } from '@zxing/library';
-import { CheckCircle2, XCircle, Car, Zap, Camera, X, ArrowUpRight } from 'lucide-react';
-import { ScanApiResponse } from '@/types/database';
+import type { IScannerControls } from '@zxing/browser';
+import { CheckCircle2, XCircle, Car, Zap, Camera, X, ArrowUpRight, Copy } from 'lucide-react';
+import type { ScanApiResponse } from '@/types/database';
 import { createClient } from '@/lib/supabase/client';
+import { useSession } from '@/components/providers/SessionProvider';
+import {
+  DedupeCache,
+  DEFAULT_SCANNER_SETTINGS,
+  KeystrokeBurstDetector,
+  inferCredentialType,
+  normalizeScan,
+  sanitizeSettings,
+  validateBarcode,
+  type ScannerFormat,
+  type ScannerSettings,
+} from '@/lib/scanner/core';
+
+export type ScanSource = 'camera' | 'usb_gun' | 'manual' | 'hardware';
 
 export interface GateScanEvent {
   response: ScanApiResponse;
   gateCode: string;
   direction: 'entry' | 'exit';
-  source: 'camera' | 'usb_gun' | 'manual' | 'hardware';
+  source: ScanSource;
   hardwareRelayMsg: string;
   scannedAt: number;
+  credential?: string;
+  latencyMs?: number;
+  /** client-side outcome when the scan never reached the server */
+  clientStatus?: 'duplicate' | 'invalid' | 'error';
+}
+
+export interface LastScanInfo {
+  value: string;
+  at: number;
+  source: ScanSource;
+  outcome: 'allowed' | 'denied' | 'duplicate' | 'invalid' | 'error' | 'pending';
 }
 
 interface GlobalScannerContextValue {
+  // Settings
+  settings: ScannerSettings;
+  updateSettings: (patch: Partial<ScannerSettings>) => void;
+  resetSettingsToPolicy: () => void;
+  scannerAllowed: boolean;
+  scannerActive: boolean;
+
+  // Status
+  usbStatus: 'listening' | 'disabled';
+  lastUsbBurstAt: number | null;
+  lastScan: LastScanInfo | null;
+  history: GateScanEvent[];
+  queueLength: number;
+  cameraPermission: PermissionState | 'unsupported' | 'unknown';
+
   // Device enumeration & selections
   videoDevices: MediaDeviceInfo[];
   entranceDeviceId: string;
@@ -34,7 +66,7 @@ interface GlobalScannerContextValue {
   setExitDeviceId: (id: string) => void;
   refreshDeviceList: () => Promise<void>;
 
-  // Camera state & streams (persist across routes!)
+  // Camera state & streams (persist across routes)
   entranceActive: boolean;
   exitActive: boolean;
   entranceStream: MediaStream | null;
@@ -57,10 +89,7 @@ interface GlobalScannerContextValue {
   handleSwitchExitCamera: (newDeviceId: string) => Promise<void>;
   startBothCameras: () => Promise<void>;
   stopBothCameras: () => void;
-  isCameraInUseByOtherGate: (
-    gate: 'entrance' | 'exit',
-    deviceIdToUse?: string
-  ) => { inConflict: boolean; conflictingGate: string };
+  isCameraInUseByOtherGate: (gate: 'entrance' | 'exit', deviceIdToUse?: string) => { inConflict: boolean; conflictingGate: string };
 
   // Scanning & HID gun configuration
   hidDirection: 'entry' | 'exit';
@@ -72,7 +101,7 @@ interface GlobalScannerContextValue {
     credentialType?: string,
     targetGateCode?: string,
     targetDirection?: 'entry' | 'exit',
-    source?: GateScanEvent['source']
+    source?: ScanSource
   ) => Promise<ScanApiResponse | null>;
   dismissPopup: () => void;
 }
@@ -81,993 +110,998 @@ const GlobalScannerContext = createContext<GlobalScannerContextValue | null>(nul
 
 export function useGlobalScanner() {
   const ctx = useContext(GlobalScannerContext);
-  if (!ctx) {
-    throw new Error('useGlobalScanner must be used within GlobalScannerProvider');
-  }
+  if (!ctx) throw new Error('useGlobalScanner must be used within GlobalScannerProvider');
   return ctx;
 }
 
-function createReaderHints() {
+const SETTINGS_KEY = 'pup_scanner_settings_v2';
+const GATE_FOR: Record<'entry' | 'exit', string> = { entry: 'GATE-01', exit: 'GATE-02' };
+
+const REASON_TEXT: Record<string, string> = {
+  CREDENTIAL_NOT_FOUND: 'Credential not registered in the directory.',
+  DUPLICATE_SCAN_COOLDOWN: 'Already scanned moments ago (cooldown).',
+  INVALID_OR_INACTIVE_GATE: 'Gate is not configured or inactive.',
+  STUDENT_INACTIVE: 'Person is marked inactive.',
+  STUDENT_SUSPENDED: 'Person is suspended.',
+  STUDENT_GRADUATED: 'Person has graduated; pass no longer valid.',
+  VEHICLE_PASS_EXPIRED: 'Vehicle pass has expired.',
+  DATABASE_ERROR: 'Database error — barrier kept closed.',
+  'Authentication required': 'Session expired — please sign in again.',
+};
+
+export function describeReason(reason?: string | null): string {
+  if (!reason) return 'Not authorized.';
+  return REASON_TEXT[reason] || reason;
+}
+
+/** Shared AudioContext (previously a new one was created per beep and never closed). */
+let audioCtx: AudioContext | null = null;
+function beep(kind: 'ok' | 'deny' | 'dup') {
+  try {
+    if (typeof window === 'undefined') return;
+    audioCtx = audioCtx || new (window.AudioContext || (window as any).webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    if (kind === 'ok') {
+      osc.frequency.setValueAtTime(880, t);
+      osc.frequency.setValueAtTime(1174.66, t + 0.1);
+    } else {
+      osc.frequency.setValueAtTime(kind === 'dup' ? 440 : 220, t);
+    }
+    const dur = kind === 'ok' ? 0.3 : kind === 'dup' ? 0.15 : 0.4;
+    gain.gain.setValueAtTime(kind === 'dup' ? 0.15 : 0.3, t);
+    gain.gain.exponentialRampToValueAtTime(0.01, t + dur);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch {
+    // Audio is unavailable until the first user gesture; scanning still works.
+  }
+}
+
+function isEditable(el: EventTarget | null): boolean {
+  const target = el as HTMLElement | null;
+  if (!target) return false;
+  if (typeof target.closest === 'function' && target.closest('[data-scanner-ignore]')) return true;
+  const tag = target.tagName?.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
+}
+
+async function buildZxingHints(formats: ScannerFormat[]) {
+  const { BarcodeFormat, DecodeHintType } = await import('@zxing/library');
+  const map: Record<ScannerFormat, number> = {
+    code_128: BarcodeFormat.CODE_128,
+    code_39: BarcodeFormat.CODE_39,
+    qr_code: BarcodeFormat.QR_CODE,
+    ean_13: BarcodeFormat.EAN_13,
+    ean_8: BarcodeFormat.EAN_8,
+    upc_a: BarcodeFormat.UPC_A,
+    upc_e: BarcodeFormat.UPC_E,
+    itf: BarcodeFormat.ITF,
+    codabar: BarcodeFormat.CODABAR,
+    data_matrix: BarcodeFormat.DATA_MATRIX,
+  };
   const hints = new Map();
-  hints.set(DecodeHintType.POSSIBLE_FORMATS, [
-    BarcodeFormat.CODE_128,
-    BarcodeFormat.CODE_39,
-    BarcodeFormat.QR_CODE,
-    BarcodeFormat.EAN_13,
-    BarcodeFormat.EAN_8,
-    BarcodeFormat.UPC_A,
-    BarcodeFormat.UPC_E,
-    BarcodeFormat.ITF,
-    BarcodeFormat.CODABAR,
-    BarcodeFormat.DATA_MATRIX,
-  ]);
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, formats.map((f) => map[f]));
   hints.set(DecodeHintType.TRY_HARDER, true);
   return hints;
 }
 
+interface ScanJob {
+  value: string;
+  credentialType: string;
+  gateCode: string;
+  direction: 'entry' | 'exit';
+  source: ScanSource;
+  resolve: (r: ScanApiResponse | null) => void;
+}
+
 export function GlobalScannerProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isLoginPage = pathname?.startsWith('/login');
+  const isLoginPage = pathname?.startsWith('/login') ?? false;
+  const { user, can } = useSession();
+  const scannerAllowed = Boolean(user) && can('operateScanner');
 
-  // Camera devices & persisted preferences
-  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
-  const [entranceDeviceId, setEntranceDeviceIdState] = useState<string>('');
-  const [exitDeviceId, setExitDeviceIdState] = useState<string>('');
-  const [autoStartEnabled, setAutoStartEnabledState] = useState<boolean>(true);
-  const [hidDirection, setHidDirectionState] = useState<'entry' | 'exit'>('entry');
+  // ---------------- Settings ----------------
+  const [settings, setSettings] = useState<ScannerSettings>(DEFAULT_SCANNER_SETTINGS);
+  const [policy, setPolicy] = useState<ScannerSettings>(DEFAULT_SCANNER_SETTINGS);
+  const hasLocalSettingsRef = useRef(false);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
-  const [devicesLoaded, setDevicesLoaded] = useState(false);
+  const [hidDirection, setHidDirectionState] = useState<'entry' | 'exit'>('entry');
+  const [entranceDeviceId, setEntranceDeviceIdState] = useState('');
+  const [exitDeviceId, setExitDeviceIdState] = useState('');
 
-  // Camera runtime state
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        hasLocalSettingsRef.current = true;
+        setSettings(sanitizeSettings(JSON.parse(raw)));
+      } else if (window.localStorage.getItem('pup_auto_scanner_cameras') === 'false') {
+        // migrate legacy preference
+        setSettings((s) => ({ ...s, autoStartCameras: false }));
+      }
+      setEntranceDeviceIdState(window.localStorage.getItem('pup_entrance_camera_id') || '');
+      setExitDeviceIdState(window.localStorage.getItem('pup_exit_camera_id') || '');
+      if (window.localStorage.getItem('pup_hid_direction') === 'exit') setHidDirectionState('exit');
+    } catch {
+      // corrupted storage: keep defaults
+    }
+    setPrefsLoaded(true);
+  }, []);
+
+  // System-wide policy from the server (Super Admin managed)
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetch('/api/settings', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.data?.scanner) return;
+        const merged = sanitizeSettings(json.data.scanner, DEFAULT_SCANNER_SETTINGS);
+        setPolicy(merged);
+        if (!hasLocalSettingsRef.current) {
+          setSettings((s) => ({ ...s, ...json.data.scanner }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const updateSettings = useCallback((patch: Partial<ScannerSettings>) => {
+    setSettings((prev) => {
+      const next = sanitizeSettings({ ...prev, ...patch }, prev);
+      hasLocalSettingsRef.current = true;
+      try {
+        window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const resetSettingsToPolicy = useCallback(() => {
+    hasLocalSettingsRef.current = false;
+    try {
+      window.localStorage.removeItem(SETTINGS_KEY);
+    } catch {}
+    setSettings(policy);
+  }, [policy]);
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const setHidDirection = useCallback((dir: 'entry' | 'exit') => {
+    setHidDirectionState(dir);
+    try {
+      window.localStorage.setItem('pup_hid_direction', dir);
+    } catch {}
+  }, []);
+  const setEntranceDeviceId = useCallback((id: string) => {
+    setEntranceDeviceIdState(id);
+    if (id) try { window.localStorage.setItem('pup_entrance_camera_id', id); } catch {}
+  }, []);
+  const setExitDeviceId = useCallback((id: string) => {
+    setExitDeviceIdState(id);
+    if (id) try { window.localStorage.setItem('pup_exit_camera_id', id); } catch {}
+  }, []);
+
+  const scannerActive = scannerAllowed && settings.enabled && !isLoginPage;
+
+  // ---------------- Feedback ----------------
+  const [lastEvent, setLastEvent] = useState<GateScanEvent | null>(null);
+  const [popupVisible, setPopupVisible] = useState(false);
+  const [history, setHistory] = useState<GateScanEvent[]>([]);
+  const [lastScan, setLastScan] = useState<LastScanInfo | null>(null);
+  const popupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [entranceLastToken, setEntranceLastToken] = useState('');
+  const [exitLastToken, setExitLastToken] = useState('');
+  const lastSeenEventIdsRef = useRef<Set<string>>(new Set());
+
+  const publish = useCallback((evt: GateScanEvent) => {
+    setLastEvent(evt);
+    setHistory((h) => [evt, ...h].slice(0, 25));
+    setPopupVisible(true);
+    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
+    popupTimerRef.current = setTimeout(() => setPopupVisible(false), evt.response.allowed ? 4500 : 6500);
+    if (settingsRef.current.soundEnabled) {
+      beep(evt.response.allowed ? 'ok' : evt.clientStatus === 'duplicate' ? 'dup' : 'deny');
+    }
+  }, []);
+
+  const dismissPopup = useCallback(() => setPopupVisible(false), []);
+
+  // ---------------- Scan queue (sequential; never drops a scan) ----------------
+  const queueRef = useRef<ScanJob[]>([]);
+  const processingRef = useRef(false);
+  const [queueLength, setQueueLength] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const dedupeRef = useRef(new DedupeCache(DEFAULT_SCANNER_SETTINGS.cooldownMs));
+  dedupeRef.current.cooldownMs = settings.cooldownMs;
+
+  const runJob = useCallback(
+    async (job: ScanJob): Promise<ScanApiResponse | null> => {
+      const t0 = performance.now();
+      setLastScan({ value: job.value, at: Date.now(), source: job.source, outcome: 'pending' });
+      let data: ScanApiResponse;
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            credential: job.value,
+            type: job.credentialType,
+            gateCode: job.gateCode,
+            direction: job.direction,
+          }),
+        });
+        data = await res.json().catch(() => ({
+          allowed: false,
+          action: 'KEEP_CLOSED',
+          result: 'denied',
+          reason: `HTTP ${res.status}`,
+          deviceEventId: '',
+          timestamp: new Date().toISOString(),
+        }));
+      } catch (err: any) {
+        data = {
+          allowed: false,
+          action: 'KEEP_CLOSED',
+          result: 'denied',
+          reason: navigator.onLine ? err?.message || 'Network error' : 'Offline — check network connection',
+          deviceEventId: '',
+          timestamp: new Date().toISOString(),
+        };
+      }
+      const latencyMs = Math.round(performance.now() - t0);
+
+      if (job.direction === 'entry') setEntranceLastToken(job.value);
+      else setExitLastToken(job.value);
+      if (data.deviceEventId) lastSeenEventIdsRef.current.add(data.deviceEventId);
+
+      let hardwareRelayMsg = '';
+      if (data.allowed) {
+        const relayIdx = job.direction === 'exit' ? 1 : 0;
+        const lockName = relayIdx === 1 ? 'Out Lock B' : 'In Lock A';
+        let bridgeOk = false;
+        try {
+          const bridgeUrl = window.localStorage.getItem('pup_bridge_url') || 'http://127.0.0.1:8085';
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 700);
+          const bRes = await fetch(`${bridgeUrl.replace(/\/+$/, '')}/command`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              commandType: 'open',
+              relayIndex: relayIdx,
+              gateCode: job.gateCode,
+              durationSec: 1,
+              card: data.student?.studentNumber || job.value,
+              name: data.student?.fullName || 'Authorized',
+              note: job.direction === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
+              voice: job.direction === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you',
+            }),
+            signal: ac.signal,
+          });
+          clearTimeout(timer);
+          bridgeOk = bRes.ok;
+        } catch {
+          // No LAN bridge on this workstation — the cloud command queue actuates the barrier.
+        }
+        hardwareRelayMsg = bridgeOk ? `${lockName} pulsed (LAN bridge + cloud queue)` : `${lockName} queued for cloud controller`;
+      }
+
+      setLastScan({
+        value: job.value,
+        at: Date.now(),
+        source: job.source,
+        outcome: data.allowed ? 'allowed' : data.result === 'duplicate' ? 'duplicate' : 'denied',
+      });
+      publish({
+        response: data,
+        gateCode: job.gateCode,
+        direction: job.direction,
+        source: job.source,
+        hardwareRelayMsg,
+        scannedAt: Date.now(),
+        credential: job.value,
+        latencyMs,
+      });
+      return data;
+    },
+    [publish]
+  );
+
+  const pump = useCallback(async () => {
+    if (processingRef.current) return;
+    processingRef.current = true;
+    setBusy(true);
+    try {
+      while (queueRef.current.length > 0) {
+        const job = queueRef.current.shift()!;
+        setQueueLength(queueRef.current.length);
+        const r = await runJob(job);
+        job.resolve(r);
+      }
+    } finally {
+      processingRef.current = false;
+      setBusy(false);
+      setQueueLength(0);
+    }
+  }, [runJob]);
+
+  const triggerScan = useCallback(
+    (
+      scanToken: string,
+      credentialType?: string,
+      targetGateCode?: string,
+      targetDirection: 'entry' | 'exit' = 'entry',
+      source: ScanSource = 'manual'
+    ): Promise<ScanApiResponse | null> => {
+      const s = settingsRef.current;
+      const gateCode = targetGateCode || GATE_FOR[targetDirection];
+      const value = normalizeScan(scanToken, source === 'manual' ? '' : s.prefix, source === 'manual' ? '' : s.suffix);
+      const now = Date.now();
+
+      const reject = (status: 'invalid' | 'duplicate', reason: string) => {
+        setLastScan({ value: value || scanToken, at: now, source, outcome: status });
+        publish({
+          response: {
+            allowed: false,
+            action: 'KEEP_CLOSED',
+            result: status === 'duplicate' ? 'duplicate' : 'denied',
+            reason,
+            deviceEventId: '',
+            timestamp: new Date(now).toISOString(),
+          },
+          gateCode,
+          direction: targetDirection,
+          source,
+          hardwareRelayMsg: '',
+          scannedAt: now,
+          credential: value || scanToken,
+          clientStatus: status,
+        });
+        return Promise.resolve(null);
+      };
+
+      const check = validateBarcode(value, source === 'manual' ? 1 : s.minLength);
+      if (!check.ok) return reject('invalid', `Rejected scan: ${check.reason}`);
+
+      // Manual entry is intentional and is not subject to the client cooldown
+      // (the server still enforces its own 3.5 s duplicate window).
+      if (source !== 'manual' && dedupeRef.current.isDuplicate(`${gateCode}|${value.toUpperCase()}`, now)) {
+        return reject('duplicate', `Duplicate ignored (same code within ${Math.round(s.cooldownMs / 100) / 10}s)`);
+      }
+
+      return new Promise((resolve) => {
+        queueRef.current.push({
+          value,
+          credentialType: credentialType || inferCredentialType(value, source),
+          gateCode,
+          direction: targetDirection,
+          source,
+          resolve,
+        });
+        setQueueLength(queueRef.current.length);
+        void pump();
+      });
+    },
+    [publish, pump]
+  );
+
+  // ---------------- USB / HID keyboard scanner ----------------
+  const hidDirectionRef = useRef(hidDirection);
+  hidDirectionRef.current = hidDirection;
+
+  const [lastUsbBurstAt, setLastUsbBurstAt] = useState<number | null>(null);
+  const usbListening = scannerActive && settings.usbEnabled;
+
+  useEffect(() => {
+    if (!usbListening) return;
+    const detector = new KeystrokeBurstDetector({
+      minLength: settings.minLength,
+      maxInterKeyMs: settings.maxInterKeyMs,
+      terminator: settings.terminator,
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) {
+        detector.reset();
+        return;
+      }
+      // Typing in form fields is left alone so scanners never corrupt forms.
+      if (isEditable(e.target)) {
+        detector.reset();
+        return;
+      }
+      const result = detector.feed(e.key, e.timeStamp || performance.now());
+      if (result.kind === 'scan') {
+        e.preventDefault(); // stop Enter from clicking a focused button / Tab moving focus
+        setLastUsbBurstAt(Date.now());
+        const dir = hidDirectionRef.current;
+        void triggerScan(result.value, undefined, GATE_FOR[dir], dir, 'usb_gun');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [usbListening, settings.minLength, settings.maxInterKeyMs, settings.terminator, triggerScan]);
+
+  // ---------------- Cameras ----------------
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([]);
+  const [devicesLoaded, setDevicesLoaded] = useState(false);
+  const [cameraPermission, setCameraPermission] = useState<PermissionState | 'unsupported' | 'unknown'>('unknown');
   const [entranceActive, setEntranceActive] = useState(false);
   const [exitActive, setExitActive] = useState(false);
   const [entranceStream, setEntranceStream] = useState<MediaStream | null>(null);
   const [exitStream, setExitStream] = useState<MediaStream | null>(null);
   const [entranceError, setEntranceError] = useState<string | null>(null);
   const [exitError, setExitError] = useState<string | null>(null);
-  const [entranceLastToken, setEntranceLastToken] = useState('');
-  const [exitLastToken, setExitLastToken] = useState('');
 
-  // Scan execution & global popup alert state
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
-  const [lastEvent, setLastEvent] = useState<GateScanEvent | null>(null);
-  const [popupVisible, setPopupVisible] = useState(false);
-  const popupTimerRef = useRef<any>(null);
-
-  // Hidden offscreen video nodes so cameras keep decoding even outside /live
   const hiddenEntranceVideoRef = useRef<HTMLVideoElement | null>(null);
   const hiddenExitVideoRef = useRef<HTMLVideoElement | null>(null);
-  const entranceControlsRef = useRef<IScannerControls | null>(null);
-  const exitControlsRef = useRef<IScannerControls | null>(null);
-  const entranceNativeTimerRef = useRef<any>(null);
-  const exitNativeTimerRef = useRef<any>(null);
-  const entranceStreamRef = useRef<MediaStream | null>(null);
-  const exitStreamRef = useRef<MediaStream | null>(null);
-
-  const entranceLastScannedRef = useRef<{ value: string; time: number }>({ value: '', time: 0 });
-  const exitLastScannedRef = useRef<{ value: string; time: number }>({ value: '', time: 0 });
+  type CamRefs = {
+    controls: IScannerControls | null;
+    nativeTimer: ReturnType<typeof setInterval> | null;
+    stream: MediaStream | null;
+    lastValue: string;
+    lastTime: number;
+  };
+  const camRefs = useRef<Record<'entry' | 'exit', CamRefs>>({
+    entry: { controls: null, nativeTimer: null, stream: null, lastValue: '', lastTime: 0 },
+    exit: { controls: null, nativeTimer: null, stream: null, lastValue: '', lastTime: 0 },
+  });
   const autoAttemptedRef = useRef(false);
-  const lastSeenLogIdRef = useRef<string | null>(null);
 
-  // Load saved preferences from localStorage
+  // Permission state without prompting (Chromium/Firefox support 'camera')
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const savedAuto = window.localStorage.getItem('pup_auto_scanner_cameras');
-    if (savedAuto === 'false') setAutoStartEnabledState(false);
-
-    const savedEntDev = window.localStorage.getItem('pup_entrance_camera_id');
-    if (savedEntDev) setEntranceDeviceIdState(savedEntDev);
-
-    const savedExitDev = window.localStorage.getItem('pup_exit_camera_id');
-    if (savedExitDev) setExitDeviceIdState(savedExitDev);
-
-    const savedHidDir = window.localStorage.getItem('pup_hid_direction');
-    if (savedHidDir === 'exit') setHidDirectionState('exit');
-
-    setPrefsLoaded(true);
-  }, []);
-
-  const setAutoStartEnabled = (val: boolean) => {
-    setAutoStartEnabledState(val);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('pup_auto_scanner_cameras', val ? 'true' : 'false');
+    if (!scannerActive) return;
+    let status: PermissionStatus | null = null;
+    const nav: any = navigator;
+    if (!nav.permissions?.query) {
+      setCameraPermission('unsupported');
+      return;
     }
-  };
+    nav.permissions
+      .query({ name: 'camera' })
+      .then((s: PermissionStatus) => {
+        status = s;
+        setCameraPermission(s.state);
+        s.onchange = () => setCameraPermission(s.state);
+      })
+      .catch(() => setCameraPermission('unsupported'));
+    return () => {
+      if (status) status.onchange = null;
+    };
+  }, [scannerActive]);
 
-  const setEntranceDeviceId = (id: string) => {
-    setEntranceDeviceIdState(id);
-    if (typeof window !== 'undefined' && id) {
-      window.localStorage.setItem('pup_entrance_camera_id', id);
-    }
-  };
-
-  const setExitDeviceId = (id: string) => {
-    setExitDeviceIdState(id);
-    if (typeof window !== 'undefined' && id) {
-      window.localStorage.setItem('pup_exit_camera_id', id);
-    }
-  };
-
-  const setHidDirection = (dir: 'entry' | 'exit') => {
-    setHidDirectionState(dir);
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('pup_hid_direction', dir);
-    }
-  };
-
-  // Audio feedback chime/buzz
-  const playSound = useCallback((allowed: boolean) => {
-    try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      if (allowed) {
-        osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-        osc.frequency.setValueAtTime(1174.66, audioCtx.currentTime + 0.1);
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.3);
-      } else {
-        osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
-        osc.start(audioCtx.currentTime);
-        osc.stop(audioCtx.currentTime + 0.4);
-      }
-    } catch {
-      // Ignore if AudioContext not yet unlocked by user gesture
-    }
-  }, []);
-
-  const showFloatingEvent = useCallback((evt: GateScanEvent) => {
-    setLastEvent(evt);
-    setPopupVisible(true);
-    if (popupTimerRef.current) clearTimeout(popupTimerRef.current);
-    popupTimerRef.current = setTimeout(() => {
-      setPopupVisible(false);
-    }, 5500);
-  }, []);
-
-  const dismissPopup = () => setPopupVisible(false);
-
-  // Trigger scan -> validate -> actuate barrier -> chime -> show toast
-  const triggerScan = useCallback(
-    async (
-      scanToken: string,
-      credentialType: string = 'barcode',
-      targetGateCode: string = 'GATE-01',
-      targetDirection: 'entry' | 'exit' = 'entry',
-      source: GateScanEvent['source'] = 'manual'
-    ): Promise<ScanApiResponse | null> => {
-      const cleaned = scanToken.trim();
-      if (!cleaned || busyRef.current) return null;
-
-      busyRef.current = true;
-      setBusy(true);
-
-      try {
-        const res = await fetch('/api/scan', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: 'Bearer pup_bataan_gate_device_secret_secure_key_2026',
-          },
-          body: JSON.stringify({
-            credential: cleaned,
-            type: credentialType,
-            gateCode: targetGateCode,
-            direction: targetDirection,
-          }),
-        });
-
-        const data: ScanApiResponse = await res.json();
-        playSound(Boolean(data.allowed));
-
-        if (targetDirection === 'entry') {
-          setEntranceLastToken(cleaned);
-        } else {
-          setExitLastToken(cleaned);
-        }
-
-        let hardwareRelayMsg = '';
-        if (data.allowed) {
-          const relayIdx = targetDirection === 'exit' ? 1 : 0;
-          const lockName = relayIdx === 1 ? 'Out Lock B' : 'In Lock A';
-          let bridgeOk = false;
-
-          try {
-            const bridgeUrl =
-              (typeof window !== 'undefined' && window.localStorage.getItem('pup_bridge_url')) ||
-              'http://127.0.0.1:8085';
-            const ac = new AbortController();
-            const timer = setTimeout(() => ac.abort(), 700);
-            const bRes = await fetch(`${bridgeUrl.replace(/\/+$/, '')}/command`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                commandType: 'open',
-                relayIndex: relayIdx,
-                gateCode: targetGateCode,
-                durationSec: 1,
-                card: data.student?.studentNumber || cleaned,
-                name: data.student?.fullName || 'Authorized',
-                note: targetDirection === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
-                voice: targetDirection === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you',
-              }),
-              signal: ac.signal,
-            });
-            clearTimeout(timer);
-            bridgeOk = bRes.ok;
-          } catch {
-            // Remote browser mode — Cloud Queue handles actuation
-          }
-
-          hardwareRelayMsg = bridgeOk
-            ? `${lockName} Pulsed (LAN Bridge + Cloud Queue)`
-            : `${lockName} Queued for Cloud Controller`;
-        }
-
-        if (data.deviceEventId) {
-          lastSeenLogIdRef.current = data.deviceEventId;
-        }
-
-        showFloatingEvent({
-          response: data,
-          gateCode: targetGateCode,
-          direction: targetDirection,
-          source,
-          hardwareRelayMsg,
-          scannedAt: Date.now(),
-        });
-
-        return data;
-      } catch (err: any) {
-        playSound(false);
-        const failRes: ScanApiResponse = {
-          allowed: false,
-          action: 'KEEP_CLOSED',
-          result: 'denied',
-          reason: err?.message || 'Scan network error',
-          deviceEventId: '',
-          timestamp: new Date().toISOString(),
-        };
-        showFloatingEvent({
-          response: failRes,
-          gateCode: targetGateCode,
-          direction: targetDirection,
-          source,
-          hardwareRelayMsg: '',
-          scannedAt: Date.now(),
-        });
-        return failRes;
-      } finally {
-        busyRef.current = false;
-        setBusy(false);
-      }
-    },
-    [playSound, showFloatingEvent]
-  );
-
-  // Enumerate connected video devices
   const refreshDeviceList = useCallback(async () => {
     try {
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return;
+      if (!navigator.mediaDevices?.enumerateDevices) return;
       const devices = await navigator.mediaDevices.enumerateDevices();
-      const videoInputs = devices.filter((d) => d.kind === 'videoinput');
-      setVideoDevices(videoInputs);
-
-      if (videoInputs.length > 0) {
-        setEntranceDeviceIdState((prev) =>
-          prev && videoInputs.some((d) => d.deviceId === prev) ? prev : videoInputs[0].deviceId
-        );
+      const inputs = devices.filter((d) => d.kind === 'videoinput');
+      setVideoDevices(inputs);
+      if (inputs.length > 0) {
+        setEntranceDeviceIdState((prev) => (prev && inputs.some((d) => d.deviceId === prev) ? prev : inputs[0].deviceId));
         setExitDeviceIdState((prev) => {
-          if (prev && videoInputs.some((d) => d.deviceId === prev)) return prev;
-          return videoInputs.length > 1 ? videoInputs[1].deviceId : videoInputs[0].deviceId;
+          if (prev && inputs.some((d) => d.deviceId === prev)) return prev;
+          return inputs.length > 1 ? inputs[1].deviceId : inputs[0].deviceId;
         });
       }
     } catch {
-      // Ignore enumeration errors before permission prompt
+      // enumeration may fail before permission is granted
     } finally {
       setDevicesLoaded(true);
     }
   }, []);
 
   useEffect(() => {
-    if (isLoginPage) return;
+    if (!scannerActive || !settings.cameraEnabled) return;
     refreshDeviceList();
-    if (navigator.mediaDevices?.addEventListener) {
-      navigator.mediaDevices.addEventListener('devicechange', refreshDeviceList);
-      return () => {
-        navigator.mediaDevices.removeEventListener('devicechange', refreshDeviceList);
-      };
+    const md = navigator.mediaDevices;
+    if (md?.addEventListener) {
+      md.addEventListener('devicechange', refreshDeviceList);
+      return () => md.removeEventListener('devicechange', refreshDeviceList);
     }
-  }, [isLoginPage, refreshDeviceList]);
+  }, [scannerActive, settings.cameraEnabled, refreshDeviceList]);
 
-  // Conflict check between Entrance and Exit camera devices
+  const stopCamera = useCallback((dir: 'entry' | 'exit') => {
+    const r = camRefs.current[dir];
+    if (r.nativeTimer) clearInterval(r.nativeTimer);
+    r.nativeTimer = null;
+    try {
+      r.controls?.stop();
+    } catch {}
+    r.controls = null;
+    try {
+      r.stream?.getTracks().forEach((t) => {
+        t.onended = null;
+        t.stop();
+      });
+    } catch {}
+    r.stream = null;
+    const vid = dir === 'entry' ? hiddenEntranceVideoRef.current : hiddenExitVideoRef.current;
+    if (vid) vid.srcObject = null;
+    if (dir === 'entry') {
+      setEntranceStream(null);
+      setEntranceActive(false);
+      setExitError((p) => (p && p.includes('Entrance Gate') ? null : p));
+    } else {
+      setExitStream(null);
+      setExitActive(false);
+      setEntranceError((p) => (p && p.includes('Exit Gate') ? null : p));
+    }
+  }, []);
+
+  const stopEntranceCamera = useCallback(
+    (userInitiated = false) => {
+      if (userInitiated) updateSettings({ autoStartCameras: false });
+      stopCamera('entry');
+    },
+    [stopCamera, updateSettings]
+  );
+  const stopExitCamera = useCallback(
+    (userInitiated = false) => {
+      if (userInitiated) updateSettings({ autoStartCameras: false });
+      stopCamera('exit');
+    },
+    [stopCamera, updateSettings]
+  );
+
   const isCameraInUseByOtherGate = useCallback(
-    (
-      gate: 'entrance' | 'exit',
-      deviceIdToUse?: string
-    ): { inConflict: boolean; conflictingGate: string } => {
-      const defaultEntrance = videoDevices[0]?.deviceId || '';
-      const defaultExit =
-        (videoDevices.length > 1 ? videoDevices[1]?.deviceId : videoDevices[0]?.deviceId) || '';
-
-      const effectiveEntranceDevice = entranceDeviceId || defaultEntrance;
-      const effectiveExitDevice = exitDeviceId || defaultExit;
-
+    (gate: 'entrance' | 'exit', deviceIdToUse?: string) => {
+      const defEnt = videoDevices[0]?.deviceId || '';
+      const defExit = (videoDevices.length > 1 ? videoDevices[1]?.deviceId : videoDevices[0]?.deviceId) || '';
+      const effEnt = entranceDeviceId || defEnt;
+      const effExit = exitDeviceId || defExit;
       if (gate === 'exit') {
         if (!entranceActive) return { inConflict: false, conflictingGate: '' };
-        if (videoDevices.length <= 1) {
+        if (videoDevices.length <= 1 || (deviceIdToUse || effExit) === effEnt)
           return { inConflict: true, conflictingGate: 'Entrance Gate (GATE-01)' };
-        }
-        const candidateExit = deviceIdToUse || effectiveExitDevice;
-        if (candidateExit === effectiveEntranceDevice) {
-          return { inConflict: true, conflictingGate: 'Entrance Gate (GATE-01)' };
-        }
       } else {
         if (!exitActive) return { inConflict: false, conflictingGate: '' };
-        if (videoDevices.length <= 1) {
+        if (videoDevices.length <= 1 || (deviceIdToUse || effEnt) === effExit)
           return { inConflict: true, conflictingGate: 'Exit Gate (GATE-02)' };
-        }
-        const candidateEntrance = deviceIdToUse || effectiveEntranceDevice;
-        if (candidateEntrance === effectiveExitDevice) {
-          return { inConflict: true, conflictingGate: 'Exit Gate (GATE-02)' };
-        }
       }
-
       return { inConflict: false, conflictingGate: '' };
     },
     [videoDevices, entranceDeviceId, exitDeviceId, entranceActive, exitActive]
   );
 
-  // Helper to attach native BarcodeDetector alongside ZXing for ultra-reliable auto-recognition
-  const startDualDecoderOnStream = useCallback(
-    async (
-      videoEl: HTMLVideoElement,
-      stream: MediaStream,
-      direction: 'entry' | 'exit',
-      gateCode: string,
-      lastScannedRef: React.MutableRefObject<{ value: string; time: number }>,
-      controlsRef: React.MutableRefObject<IScannerControls | null>,
-      nativeTimerRef: React.MutableRefObject<any>
-    ) => {
-      videoEl.srcObject = stream;
-      await videoEl.play().catch(() => {});
+  const describeCameraError = (err: any): string => {
+    switch (err?.name) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return 'Camera permission denied. Allow camera access in the browser site settings, then press Start.';
+      case 'NotFoundError':
+      case 'OverconstrainedError':
+        return 'Selected camera not found. It may be unplugged — choose another device.';
+      case 'NotReadableError':
+        return 'Camera is in use by another application or tab.';
+      default:
+        return err?.message || 'Could not start camera.';
+    }
+  };
 
-      const onDetected = (raw: string) => {
-        const cleanToken = raw.trim();
-        if (!cleanToken) return;
-        const now = Date.now();
-        if (
-          cleanToken === lastScannedRef.current.value &&
-          now - lastScannedRef.current.time < 2500
-        ) {
-          return;
-        }
-        lastScannedRef.current = { value: cleanToken, time: now };
-        triggerScan(cleanToken, 'barcode', gateCode, direction, 'camera');
-      };
+  const startCamera = useCallback(
+    async (dir: 'entry' | 'exit', overrideDeviceId?: string) => {
+      const setErr = dir === 'entry' ? setEntranceError : setExitError;
+      const setActive = dir === 'entry' ? setEntranceActive : setExitActive;
+      const setStream = dir === 'entry' ? setEntranceStream : setExitStream;
+      const videoEl = dir === 'entry' ? hiddenEntranceVideoRef.current : hiddenExitVideoRef.current;
+      const chosen = overrideDeviceId || (dir === 'entry' ? entranceDeviceId : exitDeviceId);
+      setErr(null);
 
-      // 1. Native Chromium BarcodeDetector loop (hardware-accelerated when available)
-      if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
-        try {
-          const detector = new (window as any).BarcodeDetector({
-            formats: ['code_128', 'code_39', 'qr_code', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar'],
-          });
-          if (nativeTimerRef.current) clearInterval(nativeTimerRef.current);
-          nativeTimerRef.current = setInterval(async () => {
-            if (videoEl.readyState === videoEl.HAVE_ENOUGH_DATA && !busyRef.current) {
-              try {
-                const codes = await detector.detect(videoEl);
-                if (codes && codes.length > 0 && codes[0].rawValue) {
-                  onDetected(codes[0].rawValue);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setErr('Camera API unavailable. Use HTTPS (or localhost) in a modern browser.');
+        return;
+      }
+      const conflict = isCameraInUseByOtherGate(dir === 'entry' ? 'entrance' : 'exit', chosen);
+      if (conflict.inConflict) {
+        setErr(`Camera conflict: this camera is already active on the ${conflict.conflictingGate}. Choose a different camera.`);
+        setActive(false);
+        return;
+      }
+      if (!videoEl) return;
+      stopCamera(dir);
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: chosen
+            ? { deviceId: { exact: chosen }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { facingMode: { ideal: dir === 'entry' ? 'environment' : 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        const r = camRefs.current[dir];
+        r.stream = stream;
+        setStream(stream);
+
+        // Device unplugged / revoked
+        stream.getVideoTracks().forEach((track) => {
+          track.onended = () => {
+            stopCamera(dir);
+            setErr('Camera disconnected. Reconnect it and press Start, or pick another device.');
+          };
+        });
+
+        videoEl.srcObject = stream;
+        await videoEl.play().catch(() => {});
+
+        const gateCode = GATE_FOR[dir];
+        const onDetected = (raw: string) => {
+          const token = raw.trim();
+          if (!token) return;
+          const now = Date.now();
+          // Per-camera debounce of identical frames; the shared cooldown applies in triggerScan.
+          if (token === r.lastValue && now - r.lastTime < 1200) return;
+          r.lastValue = token;
+          r.lastTime = now;
+          void triggerScan(token, undefined, gateCode, dir, 'camera');
+        };
+
+        const formats = settingsRef.current.formats;
+        if ('BarcodeDetector' in window) {
+          try {
+            const supported: string[] = await (window as any).BarcodeDetector.getSupportedFormats();
+            const usable = formats.filter((f) => supported.includes(f));
+            if (usable.length > 0) {
+              const detector = new (window as any).BarcodeDetector({ formats: usable });
+              let detecting = false;
+              r.nativeTimer = setInterval(async () => {
+                if (detecting || document.hidden || videoEl.readyState < videoEl.HAVE_ENOUGH_DATA) return;
+                detecting = true;
+                try {
+                  const codes = await detector.detect(videoEl);
+                  if (codes?.[0]?.rawValue) onDetected(codes[0].rawValue);
+                } catch {
+                } finally {
+                  detecting = false;
                 }
-              } catch {}
+              }, 200);
             }
-          }, 220);
-        } catch {}
-      }
+          } catch {}
+        }
 
-      // 2. ZXing continuous video stream decoder (universal cross-browser engine)
-      const reader = new BrowserMultiFormatReader(createReaderHints(), {
-        delayBetweenScanAttempts: 120,
-      });
-      const controls = await reader.decodeFromStream(stream, videoEl, (scanResult) => {
-        if (scanResult) {
-          const txt = scanResult.getText();
+        // ZXing as the universal decoder (loaded on demand)
+        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        const reader = new BrowserMultiFormatReader(await buildZxingHints(formats), { delayBetweenScanAttempts: 150 });
+        r.controls = await reader.decodeFromStream(stream, videoEl, (res) => {
+          const txt = res?.getText();
           if (txt) onDetected(txt);
-        }
-      });
-      controlsRef.current = controls;
-    },
-    [triggerScan]
-  );
+        });
 
-  const stopEntranceCamera = useCallback((userInitiated = false) => {
-    if (userInitiated) {
-      setAutoStartEnabled(false);
-    }
-    if (entranceNativeTimerRef.current) {
-      clearInterval(entranceNativeTimerRef.current);
-      entranceNativeTimerRef.current = null;
-    }
-    if (entranceControlsRef.current) {
-      try {
-        entranceControlsRef.current.stop();
-      } catch {}
-      entranceControlsRef.current = null;
-    }
-    if (entranceStreamRef.current) {
-      try {
-        entranceStreamRef.current.getTracks().forEach((t) => t.stop());
-      } catch {}
-      entranceStreamRef.current = null;
-    }
-    if (hiddenEntranceVideoRef.current) {
-      hiddenEntranceVideoRef.current.srcObject = null;
-    }
-    setEntranceStream(null);
-    setEntranceActive(false);
-    setExitError((prev) => (prev && prev.includes('Entrance Gate') ? null : prev));
-  }, []);
-
-  const stopExitCamera = useCallback((userInitiated = false) => {
-    if (userInitiated) {
-      setAutoStartEnabled(false);
-    }
-    if (exitNativeTimerRef.current) {
-      clearInterval(exitNativeTimerRef.current);
-      exitNativeTimerRef.current = null;
-    }
-    if (exitControlsRef.current) {
-      try {
-        exitControlsRef.current.stop();
-      } catch {}
-      exitControlsRef.current = null;
-    }
-    if (exitStreamRef.current) {
-      try {
-        exitStreamRef.current.getTracks().forEach((t) => t.stop());
-      } catch {}
-      exitStreamRef.current = null;
-    }
-    if (hiddenExitVideoRef.current) {
-      hiddenExitVideoRef.current.srcObject = null;
-    }
-    setExitStream(null);
-    setExitActive(false);
-    setEntranceError((prev) => (prev && prev.includes('Exit Gate') ? null : prev));
-  }, []);
-
-  const startEntranceCamera = useCallback(
-    async (overrideDeviceId?: string) => {
-      setEntranceError(null);
-      const chosenDeviceId = overrideDeviceId || entranceDeviceId;
-
-      const conflictCheck = isCameraInUseByOtherGate('entrance', chosenDeviceId);
-      if (conflictCheck.inConflict) {
-        setEntranceError(
-          `Camera Conflict Error: This camera is already active on the ${conflictCheck.conflictingGate}. A single camera cannot be shared simultaneously for both Entrance and Exit. Please choose a different camera.`
-        );
-        setEntranceActive(false);
-        return;
-      }
-
-      try {
-        if (!hiddenEntranceVideoRef.current) return;
-        // Stop existing entrance stream before re-opening
-        if (entranceStreamRef.current) {
-          stopEntranceCamera(false);
-        }
-
-        const constraints: MediaStreamConstraints = {
-          video: chosenDeviceId
-            ? { deviceId: { exact: chosenDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        };
-
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        entranceStreamRef.current = stream;
-        setEntranceStream(stream);
-
-        await startDualDecoderOnStream(
-          hiddenEntranceVideoRef.current,
-          stream,
-          'entry',
-          'GATE-01',
-          entranceLastScannedRef,
-          entranceControlsRef,
-          entranceNativeTimerRef
-        );
-
-        setEntranceActive(true);
+        setActive(true);
+        setCameraPermission((p) => (p === 'unsupported' ? p : 'granted'));
         refreshDeviceList();
       } catch (err: any) {
-        setEntranceError(
-          err?.message || 'Could not start Entrance camera. Please verify camera permissions.'
-        );
-        setEntranceActive(false);
+        stopCamera(dir);
+        if (err?.name === 'NotAllowedError') setCameraPermission('denied');
+        setErr(describeCameraError(err));
       }
     },
-    [
-      entranceDeviceId,
-      isCameraInUseByOtherGate,
-      refreshDeviceList,
-      startDualDecoderOnStream,
-      stopEntranceCamera,
-    ]
+    [entranceDeviceId, exitDeviceId, isCameraInUseByOtherGate, refreshDeviceList, stopCamera, triggerScan]
   );
 
-  const startExitCamera = useCallback(
-    async (overrideDeviceId?: string) => {
-      setExitError(null);
-      const chosenDeviceId = overrideDeviceId || exitDeviceId;
+  const startEntranceCamera = useCallback((id?: string) => startCamera('entry', id), [startCamera]);
+  const startExitCamera = useCallback((id?: string) => startCamera('exit', id), [startCamera]);
 
-      const conflictCheck = isCameraInUseByOtherGate('exit', chosenDeviceId);
-      if (conflictCheck.inConflict) {
-        setExitError(
-          `Camera Conflict Error: This camera is already active on the ${conflictCheck.conflictingGate}. A single camera cannot be shared simultaneously for both Entrance and Exit. Please choose a different camera.`
-        );
-        setExitActive(false);
+  const handleSwitch = useCallback(
+    async (dir: 'entry' | 'exit', newId: string) => {
+      (dir === 'entry' ? setEntranceDeviceId : setExitDeviceId)(newId);
+      const conflict = isCameraInUseByOtherGate(dir === 'entry' ? 'entrance' : 'exit', newId);
+      const setErr = dir === 'entry' ? setEntranceError : setExitError;
+      if (conflict.inConflict) {
+        setErr(`Camera conflict: that camera is in use by ${conflict.conflictingGate}. Select a different camera.`);
+        stopCamera(dir);
         return;
       }
-
-      try {
-        if (!hiddenExitVideoRef.current) return;
-        if (exitStreamRef.current) {
-          stopExitCamera(false);
-        }
-
-        const constraints: MediaStreamConstraints = {
-          video: chosenDeviceId
-            ? { deviceId: { exact: chosenDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-        };
-
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
-        exitStreamRef.current = stream;
-        setExitStream(stream);
-
-        await startDualDecoderOnStream(
-          hiddenExitVideoRef.current,
-          stream,
-          'exit',
-          'GATE-02',
-          exitLastScannedRef,
-          exitControlsRef,
-          exitNativeTimerRef
-        );
-
-        setExitActive(true);
-        refreshDeviceList();
-      } catch (err: any) {
-        setExitError(
-          err?.message || 'Could not start Exit camera. Please verify camera permissions.'
-        );
-        setExitActive(false);
+      setErr(null);
+      if ((dir === 'entry' ? entranceActive : exitActive)) {
+        stopCamera(dir);
+        setTimeout(() => startCamera(dir, newId), 250);
       }
     },
-    [
-      exitDeviceId,
-      isCameraInUseByOtherGate,
-      refreshDeviceList,
-      startDualDecoderOnStream,
-      stopExitCamera,
-    ]
+    [entranceActive, exitActive, isCameraInUseByOtherGate, setEntranceDeviceId, setExitDeviceId, startCamera, stopCamera]
   );
-
-  const handleSwitchEntranceCamera = async (newDeviceId: string) => {
-    setEntranceDeviceId(newDeviceId);
-    const conflictCheck = isCameraInUseByOtherGate('entrance', newDeviceId);
-    if (conflictCheck.inConflict) {
-      setEntranceError(
-        `Camera Conflict Error: Cannot switch Entrance to this camera because it is currently in use by ${conflictCheck.conflictingGate}. Please select a different camera.`
-      );
-      stopEntranceCamera(false);
-      return;
-    }
-    setEntranceError(null);
-    if (entranceActive) {
-      stopEntranceCamera(false);
-      setTimeout(() => {
-        startEntranceCamera(newDeviceId);
-      }, 250);
-    }
-  };
-
-  const handleSwitchExitCamera = async (newDeviceId: string) => {
-    setExitDeviceId(newDeviceId);
-    const conflictCheck = isCameraInUseByOtherGate('exit', newDeviceId);
-    if (conflictCheck.inConflict) {
-      setExitError(
-        `Camera Conflict Error: Cannot switch Exit to this camera because it is currently in use by ${conflictCheck.conflictingGate}. Please select a different camera.`
-      );
-      stopExitCamera(false);
-      return;
-    }
-    setExitError(null);
-    if (exitActive) {
-      stopExitCamera(false);
-      setTimeout(() => {
-        startExitCamera(newDeviceId);
-      }, 250);
-    }
-  };
+  const handleSwitchEntranceCamera = useCallback((id: string) => handleSwitch('entry', id), [handleSwitch]);
+  const handleSwitchExitCamera = useCallback((id: string) => handleSwitch('exit', id), [handleSwitch]);
 
   const startBothCameras = useCallback(async () => {
-    setAutoStartEnabled(true);
+    updateSettings({ autoStartCameras: true, cameraEnabled: true });
     setEntranceError(null);
     setExitError(null);
-
-    const defaultEntrance = videoDevices[0]?.deviceId || '';
-    const defaultExit =
-      (videoDevices.length > 1 ? videoDevices[1]?.deviceId : videoDevices[0]?.deviceId) || '';
-    const targetEntrance = entranceDeviceId || defaultEntrance;
-    const targetExit = exitDeviceId || defaultExit;
-
-    if (targetEntrance === targetExit || videoDevices.length <= 1) {
-      await startEntranceCamera(targetEntrance);
-      setExitError(
-        'Camera Conflict Error: This camera is already in use by Entrance Gate (GATE-01). Operating both gates concurrently requires two distinct cameras. Please select another camera device for Exit.'
-      );
+    const defEnt = entranceDeviceId || videoDevices[0]?.deviceId || '';
+    const defExit = exitDeviceId || (videoDevices.length > 1 ? videoDevices[1]?.deviceId : videoDevices[0]?.deviceId) || '';
+    await startCamera('entry', defEnt);
+    if (videoDevices.length <= 1 || defEnt === defExit) {
+      setExitError('Only one camera available: it is assigned to the Entrance gate. Connect a second camera for the Exit gate.');
       return;
     }
-
-    await startEntranceCamera(targetEntrance);
-    await startExitCamera(targetExit);
-  }, [
-    videoDevices,
-    entranceDeviceId,
-    exitDeviceId,
-    startEntranceCamera,
-    startExitCamera,
-  ]);
+    await startCamera('exit', defExit);
+  }, [entranceDeviceId, exitDeviceId, startCamera, updateSettings, videoDevices]);
 
   const stopBothCameras = useCallback(() => {
-    stopEntranceCamera(true);
-    stopExitCamera(true);
-  }, [stopEntranceCamera, stopExitCamera]);
+    updateSettings({ autoStartCameras: false });
+    stopCamera('entry');
+    stopCamera('exit');
+  }, [stopCamera, updateSettings]);
 
-  // AUTO-START cameras automatically once when entering the authenticated app
+  // Auto-start once per session — never re-prompts if permission was denied.
   useEffect(() => {
-    if (isLoginPage || !prefsLoaded || !devicesLoaded || !autoStartEnabled) return;
-    if (autoAttemptedRef.current) return;
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
-
+    if (!scannerActive || !settings.cameraEnabled || !settings.autoStartCameras) return;
+    if (!prefsLoaded || !devicesLoaded || autoAttemptedRef.current) return;
+    if (cameraPermission === 'denied' || cameraPermission === 'unknown') return;
+    if (videoDevices.length === 0) return;
     autoAttemptedRef.current = true;
     const timer = setTimeout(async () => {
-      if (entranceActive || exitActive) return;
-      const defaultEnt = entranceDeviceId || videoDevices[0]?.deviceId || '';
-      const defaultExit =
-        exitDeviceId || (videoDevices.length > 1 ? videoDevices[1]?.deviceId : '') || '';
-
-      if (videoDevices.length >= 2 && defaultEnt && defaultExit && defaultEnt !== defaultExit) {
-        await startEntranceCamera(defaultEnt);
-        await startExitCamera(defaultExit);
-      } else {
-        await startEntranceCamera(defaultEnt);
-      }
-    }, 350);
-
+      const defEnt = entranceDeviceId || videoDevices[0]?.deviceId || '';
+      const defExit = exitDeviceId || (videoDevices.length > 1 ? videoDevices[1]?.deviceId : '') || '';
+      await startCamera('entry', defEnt);
+      if (videoDevices.length >= 2 && defExit && defExit !== defEnt) await startCamera('exit', defExit);
+    }, 300);
     return () => clearTimeout(timer);
   }, [
-    isLoginPage,
+    scannerActive,
+    settings.cameraEnabled,
+    settings.autoStartCameras,
     prefsLoaded,
     devicesLoaded,
-    autoStartEnabled,
+    cameraPermission,
     videoDevices,
     entranceDeviceId,
     exitDeviceId,
-    entranceActive,
-    exitActive,
-    startEntranceCamera,
-    startExitCamera,
+    startCamera,
   ]);
 
-  // Stop cameras if navigating back to /login
+  // Release cameras when scanning is disabled, cameras are turned off, or the user signs out.
   useEffect(() => {
-    if (isLoginPage) {
-      autoAttemptedRef.current = false;
-      stopEntranceCamera(false);
-      stopExitCamera(false);
+    if (!scannerActive || !settings.cameraEnabled) {
+      stopCamera('entry');
+      stopCamera('exit');
+      if (!scannerActive) autoAttemptedRef.current = false;
     }
-  }, [isLoginPage, stopEntranceCamera, stopExitCamera]);
+  }, [scannerActive, settings.cameraEnabled, stopCamera]);
 
-  // Clean up on full app unmount
+  useEffect(
+    () => () => {
+      stopCamera('entry');
+      stopCamera('exit');
+    },
+    [stopCamera]
+  );
+
+  // ---------------- External hardware scans (controller / gate agent) ----------------
   useEffect(() => {
-    return () => {
-      stopEntranceCamera(false);
-      stopExitCamera(false);
-    };
-  }, [stopEntranceCamera, stopExitCamera]);
-
-  // GLOBAL USB BARCODE / HID RFID KEYBOARD SCANNER LISTENER (WORKS ON ALL PAGES!)
-  useEffect(() => {
-    if (isLoginPage || typeof window === 'undefined') return;
-
-    let buffer = '';
-    let lastKeyTime = 0;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toUpperCase() || '';
-      const isEditingField =
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        Boolean(target?.isContentEditable);
-
-      // Ignore regular typing inside form fields (the live input form handles its own Enter submit)
-      if (isEditingField) {
-        buffer = '';
-        return;
-      }
-
-      const now = Date.now();
-      if (now - lastKeyTime > 250) {
-        buffer = '';
-      }
-      lastKeyTime = now;
-
-      if (e.key === 'Enter') {
-        const scanned = buffer.trim();
-        buffer = '';
-        if (scanned.length >= 3) {
-          e.preventDefault();
-          const gateCode = hidDirection === 'exit' ? 'GATE-02' : 'GATE-01';
-          triggerScan(scanned, 'barcode', gateCode, hidDirection, 'usb_gun');
-        }
-        return;
-      }
-
-      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        buffer += e.key;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isLoginPage, hidDirection, triggerScan]);
-
-  // EXTERNAL HARDWARE SCAN WATCHER (Monitors scans from Cloud Controller Board / Hardware Bridge on ANY page)
-  useEffect(() => {
-    if (isLoginPage) return;
-
-    let initialBaselineId: string | null = null;
+    if (!user || isLoginPage) return;
     let active = true;
+    let baselineId: string | null = null;
+    let inFlight = false;
 
-    const checkLatestExternalScan = async () => {
+    const check = async () => {
+      if (inFlight || document.hidden) return;
+      inFlight = true;
       try {
         const res = await fetch('/api/logs?limit=1', { cache: 'no-store' });
         if (!res.ok || !active) return;
-        const json = await res.json();
-        const latest = json?.data?.[0];
+        const latest = (await res.json())?.data?.[0];
         if (!latest?.id) return;
-
-        if (initialBaselineId === null) {
-          initialBaselineId = latest.id;
+        if (baselineId === null) {
+          baselineId = latest.id;
           return;
         }
+        if (latest.id === baselineId) return;
+        baselineId = latest.id;
+        // Skip events this workstation produced itself
+        if (latest.device_event_id && lastSeenEventIdsRef.current.has(latest.device_event_id)) return;
 
-        if (latest.id !== initialBaselineId) {
-          initialBaselineId = latest.id;
-
-          // Skip toast if we ourselves just triggered this event locally via camera/USB gun
-          if (lastSeenLogIdRef.current && latest.device_event_id === lastSeenLogIdRef.current) {
-            return;
-          }
-
-          const allowed = latest.result === 'allowed';
-          playSound(allowed);
-          showFloatingEvent({
-            response: {
-              allowed,
-              action: allowed ? 'OPEN' : 'KEEP_CLOSED',
-              result: latest.result,
-              reason: latest.denial_reason,
-              student: latest.student
-                ? {
-                    id: latest.student.id,
-                    studentNumber: latest.student.student_number,
-                    fullName: `${latest.student.first_name} ${latest.student.last_name}`.trim(),
-                    personType: latest.student.person_type,
-                    course: latest.student.course,
-                    status: latest.student.status,
-                  }
-                : null,
-              vehicle: latest.vehicle
-                ? {
-                    plateNumber: latest.vehicle.plate_number,
-                    brandModel: latest.vehicle.brand_model,
-                    type: latest.vehicle.vehicle_type,
-                  }
-                : null,
-              deviceEventId: latest.device_event_id || latest.id,
-              timestamp: latest.scanned_at,
-            },
-            gateCode: latest.gate?.gate_code || (latest.direction === 'exit' ? 'GATE-02' : 'GATE-01'),
-            direction: latest.direction === 'exit' ? 'exit' : 'entry',
-            source: 'hardware',
-            hardwareRelayMsg: allowed ? 'Cloud Controller Hardware Triggered' : '',
-            scannedAt: Date.now(),
-          });
-        }
+        const allowed = latest.result === 'allowed';
+        publish({
+          response: {
+            allowed,
+            action: allowed ? 'OPEN' : 'KEEP_CLOSED',
+            result: latest.result,
+            reason: latest.denial_reason,
+            student: latest.student
+              ? {
+                  id: latest.student.id,
+                  studentNumber: latest.student.student_number,
+                  fullName: `${latest.student.first_name} ${latest.student.last_name}`.trim(),
+                  personType: latest.student.person_type,
+                  course: latest.student.course,
+                  status: latest.student.status,
+                }
+              : null,
+            vehicle: latest.vehicle
+              ? { plateNumber: latest.vehicle.plate_number, brandModel: latest.vehicle.brand_model, type: latest.vehicle.vehicle_type }
+              : null,
+            deviceEventId: latest.device_event_id || latest.id,
+            timestamp: latest.scanned_at,
+          },
+          gateCode: latest.gate?.gate_code || GATE_FOR[latest.direction === 'exit' ? 'exit' : 'entry'],
+          direction: latest.direction === 'exit' ? 'exit' : 'entry',
+          source: 'hardware',
+          hardwareRelayMsg: allowed ? 'Cloud controller hardware triggered' : '',
+          scannedAt: Date.now(),
+          credential: latest.credential_value,
+        });
       } catch {
-        // Ignore transient network errors
+        // transient network errors are ignored; next tick retries
+      } finally {
+        inFlight = false;
       }
     };
 
-    checkLatestExternalScan();
-    const poll = setInterval(checkLatestExternalScan, 2500);
+    check();
+    // Realtime gives instant updates; polling is only a slow fallback (was 2.5 s).
+    const poll = setInterval(check, 15000);
+    const onVisible = () => !document.hidden && check();
+    document.addEventListener('visibilitychange', onVisible);
 
-    // Optional Supabase Realtime instant push
-    let channel: any = null;
-    try {
-      const supabase = createClient();
-      channel = supabase
-        .channel('global-access-logs-watch')
-        .on(
-          'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'access_logs' },
-          () => {
-            checkLatestExternalScan();
-          }
-        )
-        .subscribe();
-    } catch {}
+    const supabase = createClient();
+    const channel = supabase
+      .channel('global-access-logs-watch')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'access_logs' }, () => check())
+      .subscribe();
 
     return () => {
       active = false;
       clearInterval(poll);
-      if (channel) {
-        try {
-          createClient().removeChannel(channel);
-        } catch {}
-      }
+      document.removeEventListener('visibilitychange', onVisible);
+      supabase.removeChannel(channel);
     };
-  }, [isLoginPage, playSound, showFloatingEvent]);
+  }, [user, isLoginPage, publish]);
+
+  const value = useMemo<GlobalScannerContextValue>(
+    () => ({
+      settings,
+      updateSettings,
+      resetSettingsToPolicy,
+      scannerAllowed,
+      scannerActive,
+      usbStatus: usbListening ? 'listening' : 'disabled',
+      lastUsbBurstAt,
+      lastScan,
+      history,
+      queueLength,
+      cameraPermission,
+      videoDevices,
+      entranceDeviceId,
+      exitDeviceId,
+      setEntranceDeviceId,
+      setExitDeviceId,
+      refreshDeviceList,
+      entranceActive,
+      exitActive,
+      entranceStream,
+      exitStream,
+      entranceError,
+      exitError,
+      setEntranceError,
+      setExitError,
+      entranceLastToken,
+      exitLastToken,
+      autoStartEnabled: settings.autoStartCameras,
+      setAutoStartEnabled: (v: boolean) => updateSettings({ autoStartCameras: v }),
+      startEntranceCamera,
+      stopEntranceCamera,
+      handleSwitchEntranceCamera,
+      startExitCamera,
+      stopExitCamera,
+      handleSwitchExitCamera,
+      startBothCameras,
+      stopBothCameras,
+      isCameraInUseByOtherGate,
+      hidDirection,
+      setHidDirection,
+      busy,
+      lastEvent,
+      triggerScan,
+      dismissPopup,
+    }),
+    [
+      settings, updateSettings, resetSettingsToPolicy, scannerAllowed, scannerActive, usbListening, lastUsbBurstAt,
+      lastScan, history, queueLength, cameraPermission, videoDevices, entranceDeviceId, exitDeviceId,
+      setEntranceDeviceId, setExitDeviceId, refreshDeviceList, entranceActive, exitActive, entranceStream,
+      exitStream, entranceError, exitError, entranceLastToken, exitLastToken, startEntranceCamera,
+      stopEntranceCamera, handleSwitchEntranceCamera, startExitCamera, stopExitCamera, handleSwitchExitCamera,
+      startBothCameras, stopBothCameras, isCameraInUseByOtherGate, hidDirection, setHidDirection, busy,
+      lastEvent, triggerScan, dismissPopup,
+    ]
+  );
+
+  const ev = lastEvent;
+  const tone = !ev
+    ? ''
+    : ev.response.allowed
+    ? 'border-emerald-500'
+    : ev.clientStatus === 'duplicate' || ev.response.result === 'duplicate'
+    ? 'border-amber-400'
+    : 'border-rose-500';
 
   return (
-    <GlobalScannerContext.Provider
-      value={{
-        videoDevices,
-        entranceDeviceId,
-        exitDeviceId,
-        setEntranceDeviceId,
-        setExitDeviceId,
-        refreshDeviceList,
-        entranceActive,
-        exitActive,
-        entranceStream,
-        exitStream,
-        entranceError,
-        exitError,
-        setEntranceError,
-        setExitError,
-        entranceLastToken,
-        exitLastToken,
-        autoStartEnabled,
-        setAutoStartEnabled,
-        startEntranceCamera,
-        stopEntranceCamera,
-        handleSwitchEntranceCamera,
-        startExitCamera,
-        stopExitCamera,
-        handleSwitchExitCamera,
-        startBothCameras,
-        stopBothCameras,
-        isCameraInUseByOtherGate,
-        hidDirection,
-        setHidDirection,
-        busy,
-        lastEvent,
-        triggerScan,
-        dismissPopup,
-      }}
-    >
+    <GlobalScannerContext.Provider value={value}>
       {children}
 
-      {/* Hidden Persistent Offscreen Video Decoders (keeps background cameras scanning on every route!) */}
-      <div
-        aria-hidden="true"
-        className="fixed -left-[9999px] -top-[9999px] h-px w-px overflow-hidden opacity-0 pointer-events-none"
-      >
+      {/* Offscreen decoders keep cameras scanning on every route */}
+      <div aria-hidden="true" className="pointer-events-none fixed -left-[9999px] -top-[9999px] h-px w-px overflow-hidden opacity-0">
         <video ref={hiddenEntranceVideoRef} playsInline muted />
         <video ref={hiddenExitVideoRef} playsInline muted />
       </div>
 
-      {/* Floating Real-Time Scan Notification Toast (appears on ANY page when NOT on /live, or even on /live) */}
-      {!isLoginPage && popupVisible && lastEvent && (
-        <div className="fixed bottom-5 right-5 z-[60] w-full max-w-sm animate-in fade-in slide-in-from-bottom-4">
-          <div
-            className={`rounded-2xl border-2 p-4 shadow-2xl backdrop-blur-md ${
-              lastEvent.response.allowed
-                ? 'border-emerald-500 bg-white/95 text-slate-900'
-                : 'border-rose-500 bg-white/95 text-slate-900'
-            }`}
-          >
+      {!isLoginPage && popupVisible && ev && (
+        <div className="fixed bottom-4 right-4 z-[60] w-[calc(100%-2rem)] max-w-sm" role="alert" aria-live="assertive">
+          <div className={`rounded-2xl border-l-4 border bg-white p-4 shadow-2xl ${tone}`}>
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {lastEvent.response.allowed ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div className="flex items-center gap-2.5">
+                {ev.response.allowed ? (
+                  <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" aria-hidden />
+                ) : ev.clientStatus === 'duplicate' || ev.response.result === 'duplicate' ? (
+                  <Copy className="h-6 w-6 shrink-0 text-amber-500" aria-hidden />
                 ) : (
-                  <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
+                  <XCircle className="h-6 w-6 shrink-0 text-rose-600" aria-hidden />
                 )}
                 <div>
-                  <div className="text-xs font-black uppercase tracking-wide">
-                    {lastEvent.response.allowed
-                      ? `${lastEvent.direction === 'entry' ? 'ENTRANCE' : 'EXIT'} BARRIER OPEN`
-                      : 'ACCESS DENIED'}
+                  <div className="text-sm font-bold text-slate-900">
+                    {ev.response.allowed
+                      ? `${ev.direction === 'entry' ? 'Entry' : 'Exit'} granted — barrier open`
+                      : ev.clientStatus === 'duplicate' || ev.response.result === 'duplicate'
+                      ? 'Duplicate scan'
+                      : ev.clientStatus === 'invalid'
+                      ? 'Scan rejected'
+                      : 'Access denied'}
                   </div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase">
-                    {lastEvent.gateCode} •{' '}
-                    {lastEvent.source === 'camera'
-                      ? 'Auto Camera'
-                      : lastEvent.source === 'usb_gun'
-                      ? 'USB Barcode Gun'
-                      : lastEvent.source === 'hardware'
-                      ? 'Hardware Controller'
-                      : 'Manual Scan'}
+                  <div className="text-[11px] font-medium text-slate-500">
+                    {ev.gateCode} ·{' '}
+                    {ev.source === 'camera' ? 'Camera' : ev.source === 'usb_gun' ? 'USB scanner' : ev.source === 'hardware' ? 'Gate controller' : 'Manual entry'}
+                    {ev.latencyMs !== undefined ? ` · ${ev.latencyMs} ms` : ''}
                   </div>
                 </div>
               </div>
-              <button
-                onClick={dismissPopup}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
+              <button onClick={dismissPopup} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Dismiss">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {lastEvent.response.student ? (
-              <div className="mt-2.5 rounded-xl bg-slate-50 p-2.5 border border-slate-100">
-                <div className="text-xs font-black text-slate-900">
-                  {lastEvent.response.student.fullName}
+            {ev.response.student ? (
+              <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+                <div className="text-sm font-semibold text-slate-900">{ev.response.student.fullName}</div>
+                <div className="font-mono text-[11px] text-slate-600">
+                  {ev.response.student.studentNumber}
+                  {ev.response.student.course ? ` · ${ev.response.student.course}` : ''}
                 </div>
-                <div className="text-[11px] font-mono text-slate-600">
-                  {lastEvent.response.student.studentNumber}
-                  {lastEvent.response.student.course
-                    ? ` • ${lastEvent.response.student.course}`
-                    : ''}
-                </div>
-                {lastEvent.response.vehicle && (
-                  <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold text-pup-800">
-                    <Car className="h-3.5 w-3.5" />
-                    <span>
-                      {lastEvent.response.vehicle.plateNumber} ({lastEvent.response.vehicle.brandModel})
-                    </span>
+                {ev.response.vehicle && (
+                  <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-pup-800">
+                    <Car className="h-3.5 w-3.5" aria-hidden />
+                    {ev.response.vehicle.plateNumber} ({ev.response.vehicle.brandModel})
                   </div>
                 )}
               </div>
-            ) : (
-              <div className="mt-2 text-xs font-semibold text-rose-700">
-                {lastEvent.response.reason || 'Credential not recognized in directory.'}
-              </div>
+            ) : null}
+            {!ev.response.allowed && (
+              <p className="mt-2 text-xs text-slate-700">
+                {describeReason(ev.response.reason)}
+                {ev.credential ? <span className="ml-1 font-mono text-slate-500">[{ev.credential}]</span> : null}
+              </p>
             )}
 
-            <div className="mt-2.5 flex items-center justify-between text-[10px] font-bold">
-              {lastEvent.response.allowed && lastEvent.hardwareRelayMsg ? (
+            <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium">
+              {ev.response.allowed && ev.hardwareRelayMsg ? (
                 <span className="inline-flex items-center gap-1 text-emerald-700">
-                  <Zap className="h-3 w-3" />
-                  {lastEvent.hardwareRelayMsg}
+                  <Zap className="h-3 w-3" aria-hidden />
+                  {ev.hardwareRelayMsg}
                 </span>
               ) : (
-                <span className="text-slate-400">Logged to database</span>
+                <span className="text-slate-400">{ev.clientStatus ? 'Not sent to server' : 'Logged to database'}</span>
               )}
-              {pathname !== '/live' && (
-                <Link
-                  href="/live"
-                  className="inline-flex items-center gap-0.5 text-pup-700 hover:underline"
-                >
-                  <Camera className="h-3 w-3" />
-                  <span>Live View</span>
-                  <ArrowUpRight className="h-3 w-3" />
+              {pathname !== '/live' && scannerAllowed && (
+                <Link href="/live" className="inline-flex items-center gap-0.5 text-pup-700 hover:underline">
+                  <Camera className="h-3 w-3" aria-hidden />
+                  Live view
+                  <ArrowUpRight className="h-3 w-3" aria-hidden />
                 </Link>
               )}
             </div>

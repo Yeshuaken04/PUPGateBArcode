@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 import DashboardLayout from '@/components/DashboardLayout';
 import BarcodeRenderer from '@/components/BarcodeRenderer';
-import { useGlobalScanner } from '@/components/GlobalScannerProvider';
+import { useGlobalScanner, describeReason } from '@/components/GlobalScannerProvider';
 import {
   Camera,
   CameraOff,
@@ -50,6 +51,9 @@ export default function LiveScannerPage() {
     busy,
     lastEvent,
     triggerScan,
+    scannerActive,
+    usbStatus,
+    queueLength,
   } = useGlobalScanner();
 
   const [token, setToken] = useState('');
@@ -100,7 +104,7 @@ export default function LiveScannerPage() {
   const handleManualScanSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const val = token.trim();
-    if (!val || busy) return;
+    if (!val) return; // scans are queued, so no need to block while busy
     setToken('');
     await triggerScan(val, 'barcode', manualGateCode, manualDirection, 'manual');
   };
@@ -206,14 +210,26 @@ export default function LiveScannerPage() {
           </div>
         </div>
 
-        {/* Always-On Background Automation Info Banner */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
+        {/* Real scanner state (was a static always-green banner) */}
+        <div
+          role="status"
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
+            scannerActive ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50 text-amber-950'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span>
-              <strong>Global Auto-Scan Enabled:</strong> Cameras, USB handheld barcode guns, and Cloud Controller hardware continue scanning automatically even when you switch to Dashboard, Student Directory, or Access Logs.
-            </span>
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${scannerActive ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {scannerActive ? (
+              <span>
+                <strong>Global scanner active.</strong> USB scanner {usbStatus === 'listening' ? `listening (→ ${hidDirection === 'exit' ? 'Exit' : 'Entry'})` : 'off'} ·{' '}
+                {(entranceActive ? 1 : 0) + (exitActive ? 1 : 0)} camera(s) running · keeps scanning when you open other pages.
+                {queueLength > 0 && <> · <strong>{queueLength} scan(s) queued</strong></>}
+              </span>
+            ) : (
+              <span><strong>Global scanner is turned off on this workstation.</strong> Enable it in Settings to scan automatically.</span>
+            )}
           </div>
+          <Link href="/settings#scanner" className="font-semibold underline-offset-2 hover:underline">Scanner settings</Link>
         </div>
 
         {/* Single Camera Detected Notice in Dual Mode */}
@@ -601,7 +617,7 @@ export default function LiveScannerPage() {
                 />
                 <button
                   type="submit"
-                  disabled={busy || !token.trim()}
+                  disabled={!token.trim()}
                   className="rounded-xl bg-pup-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-pup-800 transition disabled:opacity-50 cursor-pointer"
                 >
                   {busy ? 'Scanning...' : 'Verify'}
@@ -658,7 +674,7 @@ export default function LiveScannerPage() {
                       ? `Authorized ${
                           lastScanGateInfo.direction === 'entry' ? 'entry' : 'exit'
                         } through ${lastScanGateInfo.gate}.`
-                      : `Reason: ${result.reason || 'Not authorized or not found in database.'}`}
+                      : describeReason(result.reason)}
                   </div>
                   {result.allowed && hardwareRelayMsg && (
                     <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-900">

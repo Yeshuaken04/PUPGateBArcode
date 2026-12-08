@@ -6,7 +6,7 @@ import os
 
 DB_PATH = os.getenv("SQLITE_DB_PATH", "database.db")
 SERVER_URL = os.getenv("SERVER_URL", "https://pup-bataan-gate.netlify.app")
-GATE_SECRET = os.getenv("GATE_API_SECRET", "pup_bataan_gate_device_secret_secure_key_2026")
+GATE_SECRET = os.getenv("GATE_API_SECRET", "")
 GATE_CODE = os.getenv("GATE_CODE", "GATE-01")
 
 def get_db():

@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import DashboardLayout from '@/components/DashboardLayout';
-import BulkUploadModal from '@/components/BulkUploadModal';
+// xlsx parsing is heavy: load the bulk-upload modal only when opened
+const BulkUploadModal = dynamic(() => import('@/components/BulkUploadModal'), { ssr: false });
 import {
   Users,
   Car,
@@ -36,6 +38,9 @@ import {
   Legend,
 } from 'recharts';
 import { createClient } from '@/lib/supabase/client';
+import { useSession } from '@/components/providers/SessionProvider';
+import { useToast } from '@/components/providers/ToastProvider';
+import { ROLE_LABELS } from '@/lib/auth/roles';
 import { formatTimeOnly, isToday } from '@/lib/utils';
 import { AccessLog } from '@/types/database';
 
@@ -46,10 +51,14 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(false);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
-  // User Profile
-  const [userRole, setUserRole] = useState<'super_admin' | 'admin' | 'faculty' | 'guard' | 'viewer'>('admin');
-  const [userFullName, setUserFullName] = useState('System Administrator');
-  const [userDepartment, setUserDepartment] = useState('College of Computer Studies');
+  // User identity comes from the shared, server-verified session
+  const { user, can } = useSession();
+  const toast = useToast();
+  const userRole = user?.role ?? 'viewer';
+  const userFullName = user?.fullName ?? '';
+  const userDepartment = user ? ROLE_LABELS[user.role] : '';
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   // Real Counts from Database (strictly starts at 0, no fake data)
   const [verifiedStudentCount, setVerifiedStudentCount] = useState<number>(0);
@@ -69,9 +78,10 @@ export default function DashboardPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to delete log.');
       setLogs((prev) => prev.filter((l) => l.id !== id));
+      toast.success('Log deleted');
       fetchDashboardData();
     } catch (err: any) {
-      alert(err?.message || 'Error while deleting log');
+      toast.error('Could not delete log', err?.message);
     } finally {
       setDeletingId(null);
     }
@@ -88,15 +98,18 @@ export default function DashboardPage() {
       setEntriesTodayCount(0);
       setExitsTodayCount(0);
       setDeniedTodayCount(0);
+      toast.success('All access logs cleared');
       fetchDashboardData();
     } catch (err: any) {
-      alert(err?.message || 'Error deleting logs');
+      toast.error('Could not clear logs', err?.message);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async () => {
+    if (inFlightRef.current) return; // never stack overlapping refreshes
+    inFlightRef.current = true;
     setLoading(true);
     try {
       const [logsRes, statsRes] = await Promise.all([
@@ -114,11 +127,11 @@ export default function DashboardPage() {
         statsRes.json(),
       ]);
 
-      if (logsRes.ok && logsJson.data) {
-        setLogs(logsJson.data);
-      } else {
-        setLogs([]);
+      if (!logsRes.ok || !statsRes.ok) {
+        throw new Error(logsJson.error || statsJson.error || `HTTP ${logsRes.status}/${statsRes.status}`);
       }
+      setLogs(logsJson.data || []);
+      setLoadError(null);
 
       if (statsRes.ok && statsJson.data) {
         const s = statsJson.data;
@@ -139,82 +152,45 @@ export default function DashboardPage() {
         })
       );
 
-      // Check user role from supabase auth if available
-      try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('full_name, role, department')
-            .eq('id', user.id)
-            .single();
-
-          if (profile) {
-            setUserRole((profile.role as any) || 'guard');
-            setUserFullName(profile.full_name || 'Authorized User');
-            if (profile.department) setUserDepartment(profile.department);
-          }
-        }
-      } catch {}
-    } catch {
-      // Clean 0 defaults
-      setLogs([]);
-      setInsideCount(0);
-      setVerifiedStudentCount(0);
-      setFacultyCount(0);
-      setVehicleCount(0);
-      setEntriesTodayCount(0);
-      setExitsTodayCount(0);
-      setDeniedTodayCount(0);
+    } catch (err: any) {
+      // Keep the last good data on screen and say why it is stale.
+      setLoadError(err?.message || 'Could not load dashboard data');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchDashboardData();
 
-    // Auto-sync polling every 3 seconds for 100% live database accuracy
+    // Realtime pushes trigger a refresh (debounced: one scan emits several
+    // change events). Polling is only a slow fallback and pauses while hidden.
+    let debounce: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => fetchDashboardData(), 600);
+    };
     const pollInterval = setInterval(() => {
-      fetchDashboardData();
-    }, 3000);
+      if (!document.hidden) fetchDashboardData();
+    }, 30000);
+    const onVisible = () => !document.hidden && fetchDashboardData();
+    document.addEventListener('visibilitychange', onVisible);
 
-    // Supabase Realtime Listener for Live Scans & Presence
-    let channel: any = null;
-    try {
-      const supabase = createClient();
-      channel = supabase
-        .channel('realtime_gate_dashboard')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'access_logs' },
-          () => {
-            fetchDashboardData();
-          }
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'student_presence' },
-          () => {
-            fetchDashboardData();
-          }
-        )
-        .subscribe();
-    } catch {
-      // ignore
-    }
+    const supabase = createClient();
+    const channel = supabase
+      .channel('realtime_gate_dashboard')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'access_logs' }, scheduleRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'student_presence' }, scheduleRefresh)
+      .subscribe();
 
     return () => {
+      if (debounce) clearTimeout(debounce);
       clearInterval(pollInterval);
-      if (channel) {
-        try {
-          const supabase = createClient();
-          supabase.removeChannel(channel);
-        } catch {}
-      }
+      document.removeEventListener('visibilitychange', onVisible);
+      supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchDashboardData]);
 
   const recentEntries = useMemo(
     () => logs.filter((l) => l.direction === 'entry').slice(0, 8),
@@ -267,6 +243,14 @@ export default function DashboardPage() {
       }
     >
       <div className="space-y-5">
+        {loadError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <span>Live data could not be refreshed: {loadError}. Showing the last loaded values.</span>
+            <button onClick={() => fetchDashboardData()} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold hover:bg-amber-100">
+              Retry
+            </button>
+          </div>
+        )}
         {/* Special Faculty Portal Banner (limited view, quick Excel verification upload) */}
         {userRole === 'faculty' && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-white p-5 shadow-sm">
@@ -634,7 +618,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              {(userRole === 'admin' || userRole === 'super_admin') && logs.length > 0 && (
+              {can('purgeLogs') && logs.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClearAllLogs}
@@ -665,7 +649,7 @@ export default function DashboardPage() {
                   <th className="px-4 py-3">Credential</th>
                   <th className="px-4 py-3">Gate</th>
                   <th className="px-4 py-3">Result</th>
-                  {(userRole === 'admin' || userRole === 'super_admin') && (
+                  {can('deleteLogs') && (
                     <th className="px-4 py-3 text-right">Action</th>
                   )}
                 </tr>
@@ -731,7 +715,7 @@ export default function DashboardPage() {
                             </span>
                           )}
                         </td>
-                        {(userRole === 'admin' || userRole === 'super_admin') && (
+                        {can('deleteLogs') && (
                           <td className="px-4 py-3 text-right">
                             <button
                               type="button"
@@ -750,7 +734,7 @@ export default function DashboardPage() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={(userRole === 'admin' || userRole === 'super_admin') ? 8 : 7} className="py-12 text-center text-xs text-slate-400">
+                    <td colSpan={can('deleteLogs') ? 8 : 7} className="py-12 text-center text-xs text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                           <Camera className="h-5 w-5" />
@@ -772,14 +756,14 @@ export default function DashboardPage() {
       </div>
 
       {/* Bulk Upload Modal (accessible by Faculty & Admin) */}
-      <BulkUploadModal
+      {bulkModalOpen && <BulkUploadModal
         isOpen={bulkModalOpen}
         onClose={() => setBulkModalOpen(false)}
         onSuccess={() => {
           fetchDashboardData();
         }}
         currentRole={userRole}
-      />
+      />}
     </DashboardLayout>
   );
 }

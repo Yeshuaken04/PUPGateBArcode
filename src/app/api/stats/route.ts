@@ -1,89 +1,63 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { requireUser } from '@/lib/auth/session';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
+  const auth = await requireUser('viewDashboard');
+  if (!auth.ok) return auth.response;
   try {
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || 'daily'; // 'daily' | 'weekly' | 'monthly' | 'all'
 
     const supabase = getAdminClient();
 
-    // 1. Student counts
-    const { count: studentCount } = await supabase
-      .from('students')
-      .select('*', { count: 'exact', head: true })
-      .eq('person_type', 'student');
-
-    const { count: facultyCount } = await supabase
-      .from('students')
-      .select('*', { count: 'exact', head: true })
-      .eq('person_type', 'faculty');
-
-    const { count: visitorCount } = await supabase
-      .from('students')
-      .select('*', { count: 'exact', head: true })
-      .eq('person_type', 'visitor');
-
-    // 2. Vehicle count
-    const { count: vehicleCount } = await supabase
-      .from('vehicles')
-      .select('*', { count: 'exact', head: true });
-
-    // 3. Current inside count
-    const { count: presenceInside } = await supabase
-      .from('student_presence')
-      .select('*', { count: 'exact', head: true })
-      .eq('current_status', 'inside');
-
-    // 4. Today's start in local/UTC
+    // Period start
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-
     let periodStart = todayStart;
     if (period === 'weekly') {
       periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     } else if (period === 'monthly') {
       periodStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
     }
+    const since = periodStart.toISOString();
+    const head = { count: 'exact' as const, head: true };
 
-    const { count: entriesToday } = await supabase
-      .from('access_logs')
-      .select('*', { count: 'exact', head: true })
-      .eq('direction', 'entry')
-      .gte('scanned_at', periodStart.toISOString());
-
-    const { count: exitsToday } = await supabase
-      .from('access_logs')
-      .select('*', { count: 'exact', head: true })
-      .eq('direction', 'exit')
-      .gte('scanned_at', periodStart.toISOString());
-
-    const { count: deniedToday } = await supabase
-      .from('access_logs')
-      .select('*', { count: 'exact', head: true })
-      .eq('result', 'denied')
-      .gte('scanned_at', periodStart.toISOString());
-
-    // 5. Total scans in database
-    const { count: totalScans } = await supabase
-      .from('access_logs')
-      .select('*', { count: 'exact', head: true });
-
-    const { count: allowedScans } = await supabase
-      .from('access_logs')
-      .select('*', { count: 'exact', head: true })
-      .eq('result', 'allowed');
-
-    // 6. Fetch logs for hourly aggregation in period
-    const { data: logsData } = await supabase
-      .from('access_logs')
-      .select('scanned_at, direction, result')
-      .gte('scanned_at', periodStart.toISOString())
-      .order('scanned_at', { ascending: true })
-      .limit(1000);
+    // All queries are independent: run them concurrently instead of 11
+    // sequential round-trips (latency is now ~max(query) instead of sum).
+    const [
+      { count: studentCount },
+      { count: facultyCount },
+      { count: visitorCount },
+      { count: vehicleCount },
+      { count: presenceInside },
+      { count: entriesToday },
+      { count: exitsToday },
+      { count: deniedToday },
+      { count: totalScans },
+      { count: allowedScans },
+      { data: logsData },
+    ] = await Promise.all([
+      supabase.from('students').select('id', head).eq('person_type', 'student'),
+      supabase.from('students').select('id', head).eq('person_type', 'faculty'),
+      supabase.from('students').select('id', head).eq('person_type', 'visitor'),
+      supabase.from('vehicles').select('id', head),
+      supabase.from('student_presence').select('student_id', head).eq('current_status', 'inside'),
+      supabase.from('access_logs').select('id', head).eq('direction', 'entry').gte('scanned_at', since),
+      supabase.from('access_logs').select('id', head).eq('direction', 'exit').gte('scanned_at', since),
+      supabase.from('access_logs').select('id', head).eq('result', 'denied').gte('scanned_at', since),
+      supabase.from('access_logs').select('id', head),
+      supabase.from('access_logs').select('id', head).eq('result', 'allowed'),
+      supabase
+        .from('access_logs')
+        .select('scanned_at, direction, result')
+        .gte('scanned_at', since)
+        .order('scanned_at', { ascending: true })
+        .limit(5000),
+    ]);
 
     // Build hourly buckets (06 AM to 08 PM)
     const hours = ['06 AM', '07 AM', '08 AM', '09 AM', '10 AM', '11 AM', '12 PM', '01 PM', '02 PM', '03 PM', '04 PM', '05 PM', '06 PM', '07 PM', '08 PM'];

@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
+import { useSession } from '@/components/providers/SessionProvider';
+import { useToast } from '@/components/providers/ToastProvider';
 import BarcodeRenderer from '@/components/BarcodeRenderer';
 import JsBarcode from 'jsbarcode';
 import {
@@ -25,6 +27,7 @@ import { Student, Vehicle } from '@/types/database';
 
 export default function BarcodePage() {
   const [students, setStudents] = useState<Student[]>([]);
+  const toast = useToast();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [selectedType, setSelectedType] = useState<'student' | 'vehicle' | 'custom'>('student');
   const [loading, setLoading] = useState(false);
@@ -202,7 +205,7 @@ export default function BarcodePage() {
       link.click();
       document.body.removeChild(link);
     } catch (err: any) {
-      alert('Error generating barcode image: ' + (err?.message || 'Unknown error'));
+      toast.error('Could not generate barcode image', err?.message);
     }
   };
 

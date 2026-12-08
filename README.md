@@ -149,3 +149,59 @@ python app.py
 * ✅ **Manual Barrier Override**: Secure modal with mandatory audit reason logging (`gate_actions`).
 * ✅ **Reports & Analytics**: Daily and monthly traffic analysis, peak hour monitoring, and CSV export.
 * ✅ **Live Scanner Simulator**: Test scans directly in your browser (`/live`).
+
+---
+
+## Security, Roles & Global Scanner (December 2026 upgrade)
+
+### Required one-time steps after deploying this version
+
+1. **Apply the database migration** in Supabase → SQL Editor:
+   `supabase/migrations/20261208_rbac_super_admin.sql`
+   (idempotent, keeps all data). It fixes a privilege-escalation hole in the
+   `handle_new_user` trigger, blocks role self-promotion, and adds `audit_logs`,
+   `system_settings`, extra indexes and an improved `process_gate_scan`.
+2. **Rotate `GATE_API_SECRET`.** The previous value was shipped inside the
+   browser JavaScript, so it must be treated as public. Generate a new one
+   (`openssl rand -hex 32`), set it in Netlify and in every gate device config
+   (`gate-agent/config.env`, `hardware-bridge/config.env`).
+3. **Create the first Super Admin** (runs locally with `.env.local`; there are no default credentials anywhere):
+   ```bash
+   npm run create-super-admin -- --email you@pup.edu.ph --name "Your Name"
+   # or, in the SQL editor after the migration:
+   # SELECT public.promote_to_super_admin('you@pup.edu.ph');
+   ```
+4. In Supabase → Authentication → Providers, **disable public sign-ups** (accounts are created from *Users & Roles*).
+
+The old hard-coded `admin / guard` demo logins were removed. Sign in with a real Supabase account.
+
+### Roles
+
+| Role | Can do |
+|---|---|
+| Super Admin | Everything, incl. managing admins, system scanner policy, audit log, purging logs |
+| Admin | Directory, vehicles, gates, reports, manage guard/faculty/viewer accounts, system monitor |
+| Guard | Live scanner, manual barrier override, visitor passes, view logs |
+| Faculty | Manage directory, reports |
+| Viewer | Read-only |
+
+Every API route enforces these on the server (`src/lib/auth/session.ts`, `src/lib/auth/roles.ts`); the UI only hides what the server would refuse.
+
+### Global scanner
+
+Scanning works on **every page** while an operator (guard/admin/super admin) is signed in:
+
+- **USB / HID barcode or RFID readers**: detected by keystroke timing (default ≤ 35 ms/key, ≥ 4 chars, ending in Enter or Tab). Input inside text fields is never intercepted. Configurable prefix/suffix stripping.
+- **Cameras**: ZXing + native `BarcodeDetector`, started automatically after the first permission grant; handles permission denial and unplugged cameras.
+- Scans are **queued** (never dropped), validated, de-duplicated with a configurable cooldown, then sent to `/api/scan` using the signed-in session.
+- Configure at **Settings → Global scanner** (per workstation) and **System-wide scanner policy** (Super Admin). A built-in tester shows whether your scanner is detected as a scanner or as typing.
+
+**Browser limitation:** a web page can only scan while the site is open in a tab (it keeps running across in-app navigation and in background tabs). For scanning with no browser open, use the included **`gate-agent/`** (Python console service on a Raspberry Pi / PC that reads a keyboard-emulating scanner and works offline with SQLite) or the Cloud Controller hardware, which call the same API with the device secret.
+
+### Tests
+
+```bash
+npm test                                  # unit tests (scanner detection, RBAC, filter-injection guard)
+npm run build && npx next start -p 3123
+node tests/integration.mjs http://localhost:3123   # 31 black-box auth checks; read-only
+```

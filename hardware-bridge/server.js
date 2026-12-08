@@ -42,7 +42,8 @@ loadEnvFile(path.join(__dirname, '..', '.env.local'));
 
 const CONFIG = {
   SERVER_URL: (process.env.SERVER_URL || 'https://pupbarrier.netlify.app').replace(/\/+$/, ''),
-  GATE_SECRET: process.env.GATE_API_SECRET || 'pup_bataan_gate_device_secret_secure_key_2026',
+  // No fallback: the old default was published in the web bundle and must not be used.
+  GATE_SECRET: process.env.GATE_API_SECRET || '',
   TCP_SERVER_PORT: Number(process.env.CONTROLLER_TCP_SERVER_PORT || 8001),
   HTTP_LAN_PORT: Number(process.env.CONTROLLER_HTTP_PORT || 8080),
   BRIDGE_API_PORT: Number(process.env.BRIDGE_API_PORT || 8085),
@@ -52,7 +53,16 @@ const CONFIG = {
   AES_KEY: process.env.CLOUD_CONTROLLER_AES_KEY || 'abcdefgh20161234',
   POLL_INTERVAL_MS: Number(process.env.CLOUD_POLL_INTERVAL_MS || 500),
   SYNC_INTERVAL_MS: 60_000,
+  // Web origins allowed to call the local fast-path API (comma separated).
+  ALLOWED_ORIGINS: (process.env.BRIDGE_ALLOWED_ORIGINS || `${(process.env.SERVER_URL || 'https://pupbarrier.netlify.app').replace(/\/+$/, '')},http://localhost:3000`)
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean),
 };
+
+if (!CONFIG.GATE_SECRET) {
+  console.error('[CONFIG] GATE_API_SECRET is not set in config.env — cloud polling and sync will be rejected by the server.');
+}
 
 const CACHE_FILE = path.join(__dirname, 'offline_cache.json');
 
@@ -595,9 +605,26 @@ lanHttpServer.listen(CONFIG.HTTP_LAN_PORT, '0.0.0.0', () => {
 // 3. LOCAL BROWSER INSTANT CONTROL API (http://127.0.0.1:8085)
 // ============================================================================
 const bridgeApiServer = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  // SECURITY: previously `Access-Control-Allow-Origin: *` with no checks, so ANY
+  // website open on this PC could POST (even as text/plain, no preflight) to
+  // http://127.0.0.1:8085/command and open the barrier. Browsers always send an
+  // Origin header on cross-origin requests, so we enforce an allowlist on the
+  // request itself, not just in CORS headers.
+  const origin = (req.headers.origin || '').replace(/\/+$/, '');
+  const originAllowed = !origin || CONFIG.ALLOWED_ORIGINS.includes(origin);
+  if (origin && originAllowed) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    // Chrome Private Network Access preflight for public site -> localhost
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  if (!originAllowed) {
+    res.writeHead(403, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, error: `Origin ${origin} is not allowed (set BRIDGE_ALLOWED_ORIGINS)` }));
+    return;
+  }
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
@@ -628,8 +655,16 @@ const bridgeApiServer = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && req.url.startsWith('/command')) {
+    if (!String(req.headers['content-type'] || '').includes('application/json')) {
+      res.writeHead(415, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false, error: 'Content-Type must be application/json' }));
+      return;
+    }
     let body = '';
-    req.on('data', (d) => (body += d));
+    req.on('data', (d) => {
+      body += d;
+      if (body.length > 16384) req.destroy();
+    });
     req.on('end', () => {
       try {
         const cmd = JSON.parse(body || '{}');

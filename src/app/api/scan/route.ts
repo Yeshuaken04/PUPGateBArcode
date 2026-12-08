@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { verifyDeviceAuth } from '@/lib/gate/security';
+import { requireUserOrDevice } from '@/lib/auth/session';
 import { ScanRequestSchema } from '@/lib/validation/schemas';
 import { addPacketTrace, enqueueControllerCommand, inferRelayIndex } from '@/lib/controller/store';
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Authenticate Hardware Device / Live Terminal
-    const authResult = verifyDeviceAuth(request);
-    if (!authResult.authorized) {
+    // 1. Authenticate: hardware device (Bearer GATE_API_SECRET) or a signed-in
+    //    operator session (guard/admin/super_admin). The browser no longer
+    //    ships the device secret in its JavaScript bundle.
+    const auth = await requireUserOrDevice(request, 'operateScanner');
+    if (!auth.ok) {
+      const body = await auth.response.json();
       return NextResponse.json(
-        { allowed: false, action: 'KEEP_CLOSED', reason: authResult.reason || 'UNAUTHORIZED_DEVICE' },
-        { status: 401 }
+        { allowed: false, action: 'KEEP_CLOSED', reason: body.error || 'UNAUTHORIZED' },
+        { status: auth.response.status }
       );
     }
 
@@ -44,21 +47,60 @@ export async function POST(request: NextRequest) {
 
     if (error) {
       console.error('[SCAN_RPC_ERROR]', error);
+      // Only fall back when the stored function is not installed. Any other
+      // database error must NOT open the barrier.
+      const fnMissing = error.code === 'PGRST202' || error.code === '42883';
+      if (!fnMissing) {
+        return NextResponse.json(
+          { allowed: false, action: 'KEEP_CLOSED', result: 'denied', reason: 'DATABASE_ERROR' },
+          { status: 503 }
+        );
+      }
 
-      // Manual fallback query if stored function is not yet installed in Supabase
       const normCred = credential.trim().toUpperCase();
-      const { data: student } = await supabase
-        .from('students')
-        .select('*')
-        .or(`rfid_uid.eq.${normCred},qr_code.eq.${normCred},student_number.eq.${normCred}`)
-        .eq('status', 'active')
-        .limit(1)
-        .single();
+      // Separate .eq() lookups: never interpolate user input into a PostgREST .or() filter string.
+      let student: any = null;
+      for (const column of ['rfid_uid', 'qr_code', 'student_number'] as const) {
+        const { data: row } = await supabase
+          .from('students')
+          .select('id, student_number, first_name, last_name, course, status')
+          .eq(column, normCred)
+          .eq('status', 'active')
+          .limit(1)
+          .maybeSingle();
+        if (row) {
+          student = row;
+          break;
+        }
+      }
 
       if (student) {
+        const { data: gateRow } = await supabase
+          .from('gates')
+          .select('id')
+          .eq('gate_code', gateCode)
+          .maybeSingle();
+
+        // Duplicate-scan cooldown (mirrors process_gate_scan)
+        const since = new Date(Date.now() - 3500).toISOString();
+        const { count: recent } = await supabase
+          .from('access_logs')
+          .select('id', { count: 'exact', head: true })
+          .eq('student_id', student.id)
+          .gte('scanned_at', since);
+        if ((recent || 0) > 0) {
+          return NextResponse.json({
+            allowed: false,
+            action: 'KEEP_CLOSED',
+            result: 'duplicate',
+            reason: 'DUPLICATE_SCAN_COOLDOWN',
+          });
+        }
+
         const eventId = deviceEventId || `${gateCode}-${Date.now()}`;
         await supabase.from('access_logs').insert({
           student_id: student.id,
+          gate_id: gateRow?.id ?? null,
           direction,
           credential_type: type,
           credential_value: normCred,
@@ -69,6 +111,7 @@ export async function POST(request: NextRequest) {
         await supabase.from('student_presence').upsert({
           student_id: student.id,
           current_status: direction === 'entry' ? 'inside' : 'outside',
+          last_gate_id: gateRow?.id ?? null,
           last_scan_at: new Date().toISOString(),
         });
 
@@ -162,7 +205,6 @@ export async function POST(request: NextRequest) {
         allowed: false,
         action: 'KEEP_CLOSED',
         reason: 'INTERNAL_SERVER_ERROR',
-        message: err?.message || 'Server error during scan processing',
       },
       { status: 500 }
     );

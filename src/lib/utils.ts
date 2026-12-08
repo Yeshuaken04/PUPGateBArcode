@@ -71,3 +71,12 @@ export function isValidUUID(val: any): boolean {
   if (!val || typeof val !== 'string') return false;
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim());
 }
+
+/**
+ * Quote a value for use inside a PostgREST `.or()` / `.filter()` string.
+ * Without quoting, a value containing `,` `(` `)` or `.` can inject extra
+ * filter clauses (e.g. card "X,status.eq.active" matching every student).
+ */
+export function pgrstQuote(value: string): string {
+  return '"' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+}

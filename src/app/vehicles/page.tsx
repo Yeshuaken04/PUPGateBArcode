@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import DashboardLayout from '@/components/DashboardLayout';
+import { useSession } from '@/components/providers/SessionProvider';
+import { useToast } from '@/components/providers/ToastProvider';
 import {
   Car,
   Search,
@@ -19,6 +21,8 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
+  const { can } = useSession();
+  const toast = useToast();
 
   const loadData = async () => {
     setLoading(true);
@@ -63,7 +67,7 @@ export default function VehiclesPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to revoke vehicle pass.');
       loadData();
     } catch (err: any) {
-      alert(err?.message || 'Error while revoking vehicle pass.');
+      toast.error('Could not revoke vehicle pass', err?.message);
     }
   };
 
@@ -220,13 +224,13 @@ export default function VehiclesPage() {
                           >
                             <ExternalLink className="h-4 w-4" />
                           </Link>
-                          <button
+                          {can('manageVehicles') && <button
                             onClick={() => handleDeleteVehicle(v)}
                             title="Revoke Vehicle Pass"
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>

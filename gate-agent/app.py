@@ -13,7 +13,7 @@ from sync import sync_students_down, sync_events_up
 
 DB_PATH = os.getenv("SQLITE_DB_PATH", "database.db")
 SERVER_URL = os.getenv("SERVER_URL", "https://pupbarrier.netlify.app")
-GATE_SECRET = os.getenv("GATE_API_SECRET", "pup_bataan_gate_device_secret_secure_key_2026")
+GATE_SECRET = os.getenv("GATE_API_SECRET", "")
 GATE_CODE = os.getenv("GATE_CODE", "GATE-01")
 DIRECTION = os.getenv("GATE_DIRECTION", "entry")
 

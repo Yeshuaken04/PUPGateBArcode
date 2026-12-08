@@ -183,16 +183,22 @@ BEGIN
     );
   END IF;
 
-  -- 2. Find student by RFID or QR
+  -- 2. Find person by credential. The declared type decides the FIRST column
+  --    tried; every credential column is then checked, so keyboard-emulating
+  --    RFID readers (sent as 'barcode') also match rfid_uid.
   IF LOWER(p_type) = 'rfid' THEN
     SELECT * INTO v_student FROM public.students WHERE rfid_uid = v_norm_credential LIMIT 1;
   ELSE
     SELECT * INTO v_student FROM public.students WHERE qr_code = v_norm_credential LIMIT 1;
   END IF;
 
-  -- If not found by card/qr, try finding by student_number or barcode
   IF NOT FOUND THEN
     SELECT * INTO v_student FROM public.students WHERE student_number = v_norm_credential LIMIT 1;
+  END IF;
+
+  IF NOT FOUND THEN
+    SELECT * INTO v_student FROM public.students
+    WHERE rfid_uid = v_norm_credential OR qr_code = v_norm_credential LIMIT 1;
   END IF;
 
   -- Check if credential corresponds to vehicle plate number directly
@@ -213,6 +219,10 @@ BEGIN
   ELSIF v_student.status <> 'active' THEN
     v_result := 'denied';
     v_denial_reason := 'STUDENT_' || UPPER(v_student.status);
+  ELSIF v_vehicle.id IS NOT NULL AND v_vehicle.valid_until IS NOT NULL AND v_vehicle.valid_until < CURRENT_DATE
+        AND v_norm_credential = UPPER(REPLACE(v_vehicle.plate_number, ' ', '')) THEN
+    v_result := 'denied';
+    v_denial_reason := 'VEHICLE_PASS_EXPIRED';
   ELSE
     -- 4. Check for duplicate scan cooldown (prevent double tap within 3.5 seconds)
     SELECT scanned_at INTO v_last_scan
@@ -330,16 +340,16 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- SECURITY: never trust user-supplied metadata for the role. New accounts
+  -- start as 'viewer'; roles are assigned by admins through the API.
   INSERT INTO public.profiles (id, full_name, role, active)
   VALUES (
     NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email),
-    COALESCE(NEW.raw_user_meta_data->>'role', 'guard'),
+    COALESCE(NULLIF(NEW.raw_user_meta_data->>'full_name', ''), NEW.email),
+    'viewer',
     TRUE
   )
-  ON CONFLICT (id) DO UPDATE SET
-    full_name = EXCLUDED.full_name,
-    role = EXCLUDED.role;
+  ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;
 $$;
@@ -353,7 +363,7 @@ GRANT EXECUTE ON FUNCTION public.process_gate_scan(TEXT, TEXT, TEXT, TEXT, TEXT,
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
-  AFTER INSERT OR UPDATE ON auth.users
+  AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- ============================================================================
@@ -381,10 +391,9 @@ $$;
 CREATE POLICY "Profiles readable by authenticated users" ON public.profiles
   FOR SELECT TO authenticated USING (true);
 
-CREATE POLICY "Profiles updatable by super_admin and admin" ON public.profiles
-  FOR ALL TO authenticated USING (
-    public.current_user_role() IN ('super_admin', 'admin')
-  );
+-- Role/status changes go through the server API (service_role) only.
+-- Then run supabase/migrations/20261208_rbac_super_admin.sql for audit logs,
+-- system settings, the privilege trigger and extra indexes.
 
 -- STUDENTS Policies
 CREATE POLICY "Students readable by authenticated users" ON public.students
