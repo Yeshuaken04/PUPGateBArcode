@@ -54,23 +54,18 @@ export default function LiveScannerPage() {
     scannerActive,
     usbStatus,
     queueLength,
+    scanDirection,
+    setScanDirection,
   } = useGlobalScanner();
 
   const [token, setToken] = useState('');
-  const [manualDirection, setManualDirection] = useState<'entry' | 'exit'>(hidDirection);
-  const [manualGateCode, setManualGateCode] = useState(
-    hidDirection === 'exit' ? 'GATE-02' : 'GATE-01'
-  );
+  // Manual input follows the same direction mode as the USB scanner (Auto / Entry / Exit)
+  const manualDirection = scanDirection;
   const [viewMode, setViewMode] = useState<'dual' | 'entrance' | 'exit'>('dual');
 
   const entranceVideoRef = useRef<HTMLVideoElement | null>(null);
   const exitVideoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Sync manual form direction with global USB gun direction
-  useEffect(() => {
-    setManualDirection(hidDirection);
-    setManualGateCode(hidDirection === 'exit' ? 'GATE-02' : 'GATE-01');
-  }, [hidDirection]);
 
   // Attach persistent MediaStream for Entrance Camera without restarting stream
   useEffect(() => {
@@ -106,7 +101,13 @@ export default function LiveScannerPage() {
     const val = token.trim();
     if (!val) return; // scans are queued, so no need to block while busy
     setToken('');
-    await triggerScan(val, 'barcode', manualGateCode, manualDirection, 'manual');
+    await triggerScan(
+      val,
+      'barcode',
+      manualDirection === 'auto' ? undefined : manualDirection === 'exit' ? 'GATE-02' : 'GATE-01',
+      manualDirection,
+      'manual'
+    );
   };
 
   const result = lastEvent?.response || null;
@@ -221,7 +222,7 @@ export default function LiveScannerPage() {
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${scannerActive ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             {scannerActive ? (
               <span>
-                <strong>Global scanner active.</strong> USB scanner {usbStatus === 'listening' ? `listening (→ ${hidDirection === 'exit' ? 'Exit' : 'Entry'})` : 'off'} ·{' '}
+                <strong>Global scanner active.</strong> USB scanner {usbStatus === 'listening' ? `listening (${scanDirection === 'auto' ? 'Auto: entry ⇄ exit' : scanDirection === 'exit' ? '→ Exit' : '→ Entry'})` : 'off'} ·{' '}
                 {(entranceActive ? 1 : 0) + (exitActive ? 1 : 0)} camera(s) running · keeps scanning when you open other pages.
                 {queueLength > 0 && <> · <strong>{queueLength} scan(s) queued</strong></>}
               </span>
@@ -571,47 +572,38 @@ export default function LiveScannerPage() {
                   <Barcode className="h-4 w-4 text-pup-700" />
                   <span>Manual Input or Handheld Barcode Scanner Gun</span>
                 </label>
-                <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualDirection('entry');
-                      setManualGateCode('GATE-01');
-                      setHidDirection('entry');
-                    }}
-                    className={`px-2.5 py-1 rounded-md transition ${
-                      manualDirection === 'entry'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Entrance (Inbound)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualDirection('exit');
-                      setManualGateCode('GATE-02');
-                      setHidDirection('exit');
-                    }}
-                    className={`px-2.5 py-1 rounded-md transition ${
-                      manualDirection === 'exit'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Exit (Outbound)
-                  </button>
+                <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold" role="radiogroup" aria-label="Scan direction">
+                  {([
+                    ['auto', 'Auto (In ⇄ Out)', 'bg-sky-600'],
+                    ['entry', 'Entrance', 'bg-emerald-600'],
+                    ['exit', 'Exit', 'bg-rose-600'],
+                  ] as const).map(([value, label, active]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={manualDirection === value}
+                      onClick={() => setScanDirection(value)}
+                      className={`px-2.5 py-1 rounded-md transition ${manualDirection === value ? `${active} text-white shadow-xs` : 'text-slate-600'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
+              {manualDirection === 'auto' && (
+                <p className="text-[11px] text-slate-500">
+                  Auto: first scan of a barcode = <strong>entry</strong>, the next scan of the same barcode = <strong>exit</strong>, and so on.
+                </p>
+              )}
 
               <form onSubmit={handleManualScanSubmit} className="flex gap-2">
                 <input
                   type="text"
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
-                  placeholder={`Scan barcode or enter ID for ${
-                    manualDirection === 'entry' ? 'Entrance' : 'Exit'
+                  placeholder={`Scan barcode or enter ID${
+                    manualDirection === 'auto' ? ' (auto entry/exit)' : manualDirection === 'entry' ? ' for Entrance' : ' for Exit'
                   } (e.g. 2023-00112-BT-0)...`}
                   className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono font-bold uppercase outline-none focus:border-pup-700"
                 />

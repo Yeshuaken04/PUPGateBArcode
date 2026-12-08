@@ -13,8 +13,9 @@ interface HeaderProps {
 }
 
 export default function Header({ onMenuClick, title, subtitle, onOpenGateModal }: HeaderProps) {
-  const { scannerAllowed, scannerActive, entranceActive, exitActive, hidDirection, setHidDirection, usbStatus, queueLength, lastScan } =
+  const { scannerAllowed, scannerActive, entranceActive, exitActive, scanDirection, setScanDirection, usbStatus, queueLength, lastScan } =
     useGlobalScanner();
+  const nextDirection = scanDirection === 'auto' ? 'entry' : scanDirection === 'entry' ? 'exit' : 'auto';
   const cams = (entranceActive ? 1 : 0) + (exitActive ? 1 : 0);
 
   return (
@@ -34,16 +35,22 @@ export default function Header({ onMenuClick, title, subtitle, onOpenGateModal }
           <>
             <button
               type="button"
-              onClick={() => setHidDirection(hidDirection === 'entry' ? 'exit' : 'entry')}
-              title="Gate that USB scanner input is sent to (click to switch)"
+              onClick={() => setScanDirection(nextDirection)}
+              title={
+                scanDirection === 'auto'
+                  ? 'Auto: 1st scan = entry, next scan of the same barcode = exit. Click to force Entry.'
+                  : `All scans go to ${scanDirection === 'exit' ? 'Exit (GATE-02)' : 'Entry (GATE-01)'}. Click to switch.`
+              }
               className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition md:flex ${
-                hidDirection === 'exit'
+                scanDirection === 'auto'
+                  ? 'border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                  : scanDirection === 'exit'
                   ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
                   : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
               }`}
             >
               <Barcode className="h-3.5 w-3.5" aria-hidden />
-              USB → {hidDirection === 'exit' ? 'Exit (GATE-02)' : 'Entry (GATE-01)'}
+              {scanDirection === 'auto' ? 'Auto: Entry ⇄ Exit' : scanDirection === 'exit' ? 'Exit only (GATE-02)' : 'Entry only (GATE-01)'}
             </button>
 
             <Link

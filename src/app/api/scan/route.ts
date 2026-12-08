@@ -3,6 +3,61 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { requireUserOrDevice } from '@/lib/auth/session';
 import { ScanRequestSchema } from '@/lib/validation/schemas';
 import { addPacketTrace, enqueueControllerCommand, inferRelayIndex } from '@/lib/controller/store';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+/**
+ * In auto mode, a person must stay in for at least this long before the next
+ * scan of the same card counts as an exit (and vice versa). Prevents a card
+ * held in front of a camera, or a double-trigger, from flipping in/out.
+ */
+const AUTO_TOGGLE_MIN_MS = 10_000;
+const GATE_FOR = { entry: 'GATE-01', exit: 'GATE-02' } as const;
+
+/** Find the person a credential belongs to (same lookup order as process_gate_scan). */
+async function findPersonId(supabase: SupabaseClient, credential: string): Promise<string | null> {
+  const norm = credential.trim().toUpperCase();
+  for (const column of ['rfid_uid', 'qr_code', 'student_number'] as const) {
+    const { data } = await supabase.from('students').select('id').eq(column, norm).limit(1).maybeSingle();
+    if (data?.id) return data.id;
+  }
+  const { data: v } = await supabase
+    .from('vehicles')
+    .select('student_id')
+    .eq('plate_number', norm)
+    .eq('is_active', true)
+    .limit(1)
+    .maybeSingle();
+  return v?.student_id ?? null;
+}
+
+/**
+ * Auto direction: outside/unknown -> entry, inside -> exit.
+ * Returns `tooSoon` when the last allowed pass was less than AUTO_TOGGLE_MIN_MS ago.
+ */
+async function resolveAutoDirection(
+  supabase: SupabaseClient,
+  credential: string
+): Promise<{ direction: 'entry' | 'exit'; tooSoon: boolean; lastDirection?: string }> {
+  const personId = await findPersonId(supabase, credential);
+  if (!personId) return { direction: 'entry', tooSoon: false }; // RPC will deny as not found
+
+  const [{ data: presence }, { data: last }] = await Promise.all([
+    supabase.from('student_presence').select('current_status').eq('student_id', personId).maybeSingle(),
+    supabase
+      .from('access_logs')
+      .select('scanned_at, direction')
+      .eq('student_id', personId)
+      .eq('result', 'allowed')
+      .order('scanned_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  // Presence is authoritative; fall back to the last allowed pass if presence is missing.
+  const inside = presence ? presence.current_status === 'inside' : last?.direction === 'entry';
+  const tooSoon = Boolean(last?.scanned_at && Date.now() - new Date(last.scanned_at).getTime() < AUTO_TOGGLE_MIN_MS);
+  return { direction: inside ? 'exit' : 'entry', tooSoon, lastDirection: last?.direction };
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -33,8 +88,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { credential, type, gateCode, direction, deviceEventId } = parseResult.data;
+    const { credential, type, deviceEventId } = parseResult.data;
+    let { gateCode } = parseResult.data;
+    let direction: 'entry' | 'exit';
     const supabase = getAdminClient();
+
+    if (parseResult.data.direction === 'auto') {
+      const auto = await resolveAutoDirection(supabase, credential);
+      if (auto.tooSoon) {
+        return NextResponse.json({
+          allowed: false,
+          action: 'KEEP_CLOSED',
+          result: 'duplicate',
+          reason: 'AUTO_TOGGLE_TOO_SOON',
+          gate: { code: GATE_FOR[auto.lastDirection === 'exit' ? 'exit' : 'entry'], direction: auto.lastDirection || 'entry' },
+          deviceEventId: '',
+          timestamp: new Date().toISOString(),
+        });
+      }
+      direction = auto.direction;
+      gateCode = GATE_FOR[direction];
+    } else {
+      direction = parseResult.data.direction;
+    }
 
     // 3. Execute atomic transaction in PostgreSQL via stored function
     const { data, error } = await supabase.rpc('process_gate_scan', {
@@ -195,6 +271,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ...data,
+      // Always tell the client which way the scan was processed (needed for auto mode)
+      gate: { ...(data?.gate || {}), code: data?.gate?.code || gateCode, direction },
       hardwareCommandId,
       relayIndex,
     });

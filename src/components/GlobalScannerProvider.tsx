@@ -21,6 +21,7 @@ import {
 } from '@/lib/scanner/core';
 
 export type ScanSource = 'camera' | 'usb_gun' | 'manual' | 'hardware';
+export type ScanDirection = 'entry' | 'exit' | 'auto';
 
 export interface GateScanEvent {
   response: ScanApiResponse;
@@ -94,13 +95,16 @@ interface GlobalScannerContextValue {
   // Scanning & HID gun configuration
   hidDirection: 'entry' | 'exit';
   setHidDirection: (dir: 'entry' | 'exit') => void;
+  /** Effective direction for USB/manual scans: 'auto' or the fixed gate */
+  scanDirection: ScanDirection;
+  setScanDirection: (dir: ScanDirection) => void;
   busy: boolean;
   lastEvent: GateScanEvent | null;
   triggerScan: (
     scanToken: string,
     credentialType?: string,
     targetGateCode?: string,
-    targetDirection?: 'entry' | 'exit',
+    targetDirection?: ScanDirection,
     source?: ScanSource
   ) => Promise<ScanApiResponse | null>;
   dismissPopup: () => void;
@@ -125,6 +129,7 @@ const REASON_TEXT: Record<string, string> = {
   STUDENT_SUSPENDED: 'Person is suspended.',
   STUDENT_GRADUATED: 'Person has graduated; pass no longer valid.',
   VEHICLE_PASS_EXPIRED: 'Vehicle pass has expired.',
+  AUTO_TOGGLE_TOO_SOON: 'Scanned again too soon — wait a few seconds before scanning to exit/enter.',
   DATABASE_ERROR: 'Database error — barrier kept closed.',
   'Authentication required': 'Session expired — please sign in again.',
 };
@@ -194,7 +199,7 @@ interface ScanJob {
   value: string;
   credentialType: string;
   gateCode: string;
-  direction: 'entry' | 'exit';
+  direction: ScanDirection;
   source: ScanSource;
   resolve: (r: ScanApiResponse | null) => void;
 }
@@ -360,13 +365,19 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       }
       const latencyMs = Math.round(performance.now() - t0);
 
-      if (job.direction === 'entry') setEntranceLastToken(job.value);
+      // In auto mode the server decides the direction; use what it actually processed.
+      const serverDir = (data as any)?.gate?.direction;
+      const dir: 'entry' | 'exit' =
+        job.direction !== 'auto' ? job.direction : serverDir === 'exit' ? 'exit' : 'entry';
+      const gateCode = job.direction !== 'auto' ? job.gateCode : (data as any)?.gate?.code || GATE_FOR[dir];
+
+      if (dir === 'entry') setEntranceLastToken(job.value);
       else setExitLastToken(job.value);
       if (data.deviceEventId) lastSeenEventIdsRef.current.add(data.deviceEventId);
 
       let hardwareRelayMsg = '';
       if (data.allowed) {
-        const relayIdx = job.direction === 'exit' ? 1 : 0;
+        const relayIdx = dir === 'exit' ? 1 : 0;
         const lockName = relayIdx === 1 ? 'Out Lock B' : 'In Lock A';
         let bridgeOk = false;
         try {
@@ -379,12 +390,12 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
             body: JSON.stringify({
               commandType: 'open',
               relayIndex: relayIdx,
-              gateCode: job.gateCode,
+              gateCode: gateCode,
               durationSec: 1,
               card: data.student?.studentNumber || job.value,
               name: data.student?.fullName || 'Authorized',
-              note: job.direction === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
-              voice: job.direction === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you',
+              note: dir === 'entry' ? 'Entry Authorized' : 'Exit Authorized',
+              voice: dir === 'entry' ? 'Welcome to PUP Bataan' : 'Thank you',
             }),
             signal: ac.signal,
           });
@@ -404,8 +415,8 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       });
       publish({
         response: data,
-        gateCode: job.gateCode,
-        direction: job.direction,
+        gateCode: gateCode,
+        direction: dir,
         source: job.source,
         hardwareRelayMsg,
         scannedAt: Date.now(),
@@ -440,11 +451,13 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       scanToken: string,
       credentialType?: string,
       targetGateCode?: string,
-      targetDirection: 'entry' | 'exit' = 'entry',
+      requestedDirection: ScanDirection = 'entry',
       source: ScanSource = 'manual'
     ): Promise<ScanApiResponse | null> => {
       const s = settingsRef.current;
-      const gateCode = targetGateCode || GATE_FOR[targetDirection];
+      const targetDirection = requestedDirection;
+      const displayDir: 'entry' | 'exit' = targetDirection === 'exit' ? 'exit' : 'entry';
+      const gateCode = targetDirection === 'auto' ? 'AUTO' : targetGateCode || GATE_FOR[targetDirection];
       const value = normalizeScan(scanToken, source === 'manual' ? '' : s.prefix, source === 'manual' ? '' : s.suffix);
       const now = Date.now();
 
@@ -459,8 +472,8 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
             deviceEventId: '',
             timestamp: new Date(now).toISOString(),
           },
-          gateCode,
-          direction: targetDirection,
+          gateCode: targetDirection === 'auto' ? 'Auto' : gateCode,
+          direction: displayDir,
           source,
           hardwareRelayMsg: '',
           scannedAt: now,
@@ -483,7 +496,7 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
         queueRef.current.push({
           value,
           credentialType: credentialType || inferCredentialType(value, source),
-          gateCode,
+          gateCode: targetDirection === 'auto' ? GATE_FOR.entry : gateCode,
           direction: targetDirection,
           source,
           resolve,
@@ -496,8 +509,20 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
   );
 
   // ---------------- USB / HID keyboard scanner ----------------
-  const hidDirectionRef = useRef(hidDirection);
-  hidDirectionRef.current = hidDirection;
+  const scanDirection: ScanDirection = settings.directionMode === 'auto' ? 'auto' : hidDirection;
+  const scanDirectionRef = useRef<ScanDirection>(scanDirection);
+  scanDirectionRef.current = scanDirection;
+  const setScanDirection = useCallback(
+    (d: ScanDirection) => {
+      if (d === 'auto') {
+        updateSettings({ directionMode: 'auto' });
+      } else {
+        updateSettings({ directionMode: 'fixed' });
+        setHidDirection(d);
+      }
+    },
+    [setHidDirection, updateSettings]
+  );
 
   const [lastUsbBurstAt, setLastUsbBurstAt] = useState<number | null>(null);
   const usbListening = scannerActive && settings.usbEnabled;
@@ -524,8 +549,8 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       if (result.kind === 'scan') {
         e.preventDefault(); // stop Enter from clicking a focused button / Tab moving focus
         setLastUsbBurstAt(Date.now());
-        const dir = hidDirectionRef.current;
-        void triggerScan(result.value, undefined, GATE_FOR[dir], dir, 'usb_gun');
+        const dir = scanDirectionRef.current;
+        void triggerScan(result.value, undefined, dir === 'auto' ? undefined : GATE_FOR[dir], dir, 'usb_gun');
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
@@ -740,7 +765,11 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
           if (token === r.lastValue && now - r.lastTime < 1200) return;
           r.lastValue = token;
           r.lastTime = now;
-          void triggerScan(token, undefined, gateCode, dir, 'camera');
+          if (settingsRef.current.directionMode === 'auto') {
+            void triggerScan(token, undefined, undefined, 'auto', 'camera');
+          } else {
+            void triggerScan(token, undefined, gateCode, dir, 'camera');
+          }
         };
 
         const formats = settingsRef.current.formats;
@@ -997,6 +1026,8 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       isCameraInUseByOtherGate,
       hidDirection,
       setHidDirection,
+      scanDirection,
+      setScanDirection,
       busy,
       lastEvent,
       triggerScan,
@@ -1008,7 +1039,7 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
       setEntranceDeviceId, setExitDeviceId, refreshDeviceList, entranceActive, exitActive, entranceStream,
       exitStream, entranceError, exitError, entranceLastToken, exitLastToken, startEntranceCamera,
       stopEntranceCamera, handleSwitchEntranceCamera, startExitCamera, stopExitCamera, handleSwitchExitCamera,
-      startBothCameras, stopBothCameras, isCameraInUseByOtherGate, hidDirection, setHidDirection, busy,
+      startBothCameras, stopBothCameras, isCameraInUseByOtherGate, hidDirection, setHidDirection, scanDirection, setScanDirection, busy,
       lastEvent, triggerScan, dismissPopup,
     ]
   );

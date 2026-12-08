@@ -16,7 +16,8 @@ export const ScanRequestSchema = z.object({
     .regex(/^[ -~]+$/, 'Credential contains unsupported characters'),
   type: z.enum(['rfid', 'qr', 'manual', 'plate', 'barcode']).default('rfid'),
   gateCode: z.string().trim().min(1, 'Gate code is required').max(32).regex(/^[A-Za-z0-9_-]+$/, 'Invalid gate code'),
-  direction: z.enum(['entry', 'exit']).default('entry'),
+  // 'auto' = server decides from the person's presence: outside -> entry, inside -> exit
+  direction: z.enum(['entry', 'exit', 'auto']).default('entry'),
   deviceEventId: z.string().optional(),
 });
 

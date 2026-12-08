@@ -143,6 +143,28 @@ export default function SettingsPage() {
                 <Toggle id="sc-sound" label="Audio feedback" checked={settings.soundEnabled} onChange={(v) => updateSettings({ soundEnabled: v })} />
               </div>
               <div className="grid gap-4 border-t border-slate-100 px-5 py-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Field
+                    label="Scan direction"
+                    htmlFor="sc-dir"
+                    hint={
+                      scanner.scanDirection === 'auto'
+                        ? 'Auto: first scan of a barcode = entry, next scan of the same barcode = exit (min. 10 s apart).'
+                        : 'Fixed: USB/manual scans always go to this gate; the entrance camera logs entries and the exit camera logs exits.'
+                    }
+                  >
+                    <select
+                      id="sc-dir"
+                      className={inputClass}
+                      value={scanner.scanDirection}
+                      onChange={(e) => scanner.setScanDirection(e.target.value as 'auto' | 'entry' | 'exit')}
+                    >
+                      <option value="auto">Auto — alternate Entry ⇄ Exit per person</option>
+                      <option value="entry">Entry only (GATE-01)</option>
+                      <option value="exit">Exit only (GATE-02)</option>
+                    </select>
+                  </Field>
+                </div>
                 <NumberField id="sc-cd" label="Duplicate cooldown (ms)" hint="Same code at the same gate is ignored within this window." value={settings.cooldownMs} min={500} max={60000} onChange={(n) => updateSettings({ cooldownMs: n })} />
                 <NumberField id="sc-min" label="Minimum barcode length" value={settings.minLength} min={1} max={64} onChange={(n) => updateSettings({ minLength: n })} />
                 <NumberField id="sc-ik" label="Max avg. time between keys (ms)" hint="Scanners: 1–20 ms. Humans: 80+ ms." value={settings.maxInterKeyMs} min={5} max={200} onChange={(n) => updateSettings({ maxInterKeyMs: n })} />

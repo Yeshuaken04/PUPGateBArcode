@@ -107,3 +107,9 @@ test('sanitizeSettings clamps values and ignores garbage', () => {
   assert.equal(s.enabled, true);
   assert.deepEqual(sanitizeSettings(null), DEFAULT_SCANNER_SETTINGS);
 });
+
+test('directionMode defaults to auto and only accepts auto/fixed', () => {
+  assert.equal(DEFAULT_SCANNER_SETTINGS.directionMode, 'auto');
+  assert.equal(sanitizeSettings({ directionMode: 'fixed' }).directionMode, 'fixed');
+  assert.equal(sanitizeSettings({ directionMode: 'sideways' }).directionMode, 'auto');
+});

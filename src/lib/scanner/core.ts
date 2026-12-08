@@ -45,6 +45,12 @@ export interface ScannerSettings extends ScannerPolicy {
   soundEnabled: boolean;
   prefix: string;
   suffix: string;
+  /**
+   * 'auto'  = server decides per person: outside -> entry, inside -> exit
+   *           (scan the same barcode again to exit).
+   * 'fixed' = USB uses the selected gate; entrance camera = entry, exit camera = exit.
+   */
+  directionMode: 'auto' | 'fixed';
 }
 
 export const DEFAULT_SCANNER_SETTINGS: ScannerSettings = {
@@ -56,6 +62,7 @@ export const DEFAULT_SCANNER_SETTINGS: ScannerSettings = {
   soundEnabled: true,
   prefix: '',
   suffix: '',
+  directionMode: 'auto',
 };
 
 export const MAX_BARCODE_LENGTH = 128;
@@ -77,6 +84,7 @@ export function sanitizeSettings(raw: unknown, base: ScannerSettings = DEFAULT_S
   int('minLength', 1, 64);
   int('maxInterKeyMs', 5, 200);
   if (r.terminator === 'enter' || r.terminator === 'tab' || r.terminator === 'enter_or_tab') out.terminator = r.terminator;
+  if (r.directionMode === 'auto' || r.directionMode === 'fixed') out.directionMode = r.directionMode;
   if (typeof r.prefix === 'string') out.prefix = r.prefix.slice(0, 16);
   if (typeof r.suffix === 'string') out.suffix = r.suffix.slice(0, 16);
   if (Array.isArray(r.formats)) {
