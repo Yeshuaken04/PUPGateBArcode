@@ -21,12 +21,10 @@ interface UserRow {
   is_self: boolean;
 }
 
-const ROLE_TONE: Record<UserRole, 'brand' | 'red' | 'green' | 'blue' | 'slate'> = {
+const ROLE_TONE: Record<UserRole, 'brand' | 'red' | 'green' | 'slate'> = {
   super_admin: 'red',
   admin: 'brand',
   guard: 'green',
-  faculty: 'blue',
-  viewer: 'slate',
 };
 
 async function api(method: string, body?: unknown) {
@@ -199,7 +197,7 @@ export default function UsersPage() {
                             <select
                               aria-label={`Role for ${u.full_name}`}
                               disabled={busy}
-                              value={u.role}
+                              value={ROLE_LABELS[u.role] ? u.role : ''}
                               onChange={(e) => {
                                 const role = e.target.value as UserRole;
                                 if (role === 'super_admin' && !confirm(`Grant SUPER ADMIN (full system control) to ${u.email}?`)) return;
@@ -207,14 +205,17 @@ export default function UsersPage() {
                               }}
                               className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
                             >
+                              {!ROLE_LABELS[u.role] && (
+                                <option value="" disabled>{u.role} (retired role)</option>
+                              )}
                               {assignable.map((r) => (
                                 <option key={r} value={r}>{ROLE_LABELS[r]}</option>
                               ))}
                             </select>
                           ) : (
-                            <Badge tone={ROLE_TONE[u.role]}>
+                            <Badge tone={ROLE_TONE[u.role] ?? 'slate'}>
                               {u.role === 'super_admin' && <ShieldCheck className="h-3 w-3" />}
-                              {ROLE_LABELS[u.role]}
+                              {ROLE_LABELS[u.role] ?? `${u.role} (retired role)`}
                             </Badge>
                           )}
                         </td>

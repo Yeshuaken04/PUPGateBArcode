@@ -12,7 +12,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'guard' CHECK (role IN ('super_admin', 'admin', 'faculty', 'guard', 'viewer')),
+  role TEXT NOT NULL DEFAULT 'guard' CHECK (role IN ('super_admin', 'admin', 'guard')),
   active BOOLEAN DEFAULT TRUE,
   department TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -341,13 +341,14 @@ SET search_path = public
 AS $$
 BEGIN
   -- SECURITY: never trust user-supplied metadata for the role. New accounts
-  -- start as 'viewer'; roles are assigned by admins through the API.
+  -- start DEACTIVATED with no access; admins assign the role and activate the
+  -- account through the API (Users page) or scripts/create-super-admin.mjs.
   INSERT INTO public.profiles (id, full_name, role, active)
   VALUES (
     NEW.id,
     COALESCE(NULLIF(NEW.raw_user_meta_data->>'full_name', ''), NEW.email),
-    'viewer',
-    TRUE
+    'guard',
+    FALSE
   )
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
@@ -382,31 +383,34 @@ CREATE OR REPLACE FUNCTION public.current_user_role()
 RETURNS TEXT
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path = public
-AS $$
-  SELECT role FROM public.profiles WHERE id = auth.uid() LIMIT 1;
-$$;
+AS $
+  -- NULL for signed-out or deactivated accounts
+  SELECT role FROM public.profiles WHERE id = auth.uid() AND active = TRUE LIMIT 1;
+$;
 
 -- PROFILES Policies
-CREATE POLICY "Profiles readable by authenticated users" ON public.profiles
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Profiles readable by active users" ON public.profiles
+  FOR SELECT TO authenticated
+  USING (id = auth.uid() OR (SELECT public.current_user_role()) IS NOT NULL);
 
 -- Role/status changes go through the server API (service_role) only.
 -- Then run supabase/migrations/20261208_rbac_super_admin.sql for audit logs,
 -- system settings, the privilege trigger and extra indexes.
 
 -- STUDENTS Policies
-CREATE POLICY "Students readable by authenticated users" ON public.students
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Students readable by active users" ON public.students
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
-CREATE POLICY "Students editable by admin or faculty" ON public.students
+CREATE POLICY "Students editable by admin or super_admin" ON public.students
   FOR ALL TO authenticated USING (
-    public.current_user_role() IN ('super_admin', 'admin', 'faculty')
+    public.current_user_role() IN ('super_admin', 'admin')
   );
 
 -- VEHICLES Policies
-CREATE POLICY "Vehicles readable by authenticated users" ON public.vehicles
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Vehicles readable by active users" ON public.vehicles
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
 CREATE POLICY "Vehicles editable by admin or super_admin" ON public.vehicles
   FOR ALL TO authenticated USING (
@@ -414,8 +418,8 @@ CREATE POLICY "Vehicles editable by admin or super_admin" ON public.vehicles
   );
 
 -- GATES Policies
-CREATE POLICY "Gates readable by authenticated users" ON public.gates
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Gates readable by active users" ON public.gates
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
 CREATE POLICY "Gates editable by admin or super_admin" ON public.gates
   FOR ALL TO authenticated USING (
@@ -423,8 +427,8 @@ CREATE POLICY "Gates editable by admin or super_admin" ON public.gates
   );
 
 -- ACCESS LOGS Policies
-CREATE POLICY "Logs readable by authenticated users" ON public.access_logs
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Logs readable by active users" ON public.access_logs
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
 CREATE POLICY "Logs insertable by system or guards" ON public.access_logs
   FOR INSERT TO authenticated WITH CHECK (
@@ -432,8 +436,8 @@ CREATE POLICY "Logs insertable by system or guards" ON public.access_logs
   );
 
 -- STUDENT PRESENCE Policies
-CREATE POLICY "Presence readable by authenticated users" ON public.student_presence
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Presence readable by active users" ON public.student_presence
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
 CREATE POLICY "Presence modifiable by guards or admin" ON public.student_presence
   FOR ALL TO authenticated USING (
@@ -443,8 +447,8 @@ CREATE POLICY "Presence modifiable by guards or admin" ON public.student_presenc
   );
 
 -- GATE ACTIONS Policies
-CREATE POLICY "Gate actions readable by authenticated users" ON public.gate_actions
-  FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Gate actions readable by active users" ON public.gate_actions
+  FOR SELECT TO authenticated USING ((SELECT public.current_user_role()) IS NOT NULL);
 
 CREATE POLICY "Gate actions insertable by admin or guard" ON public.gate_actions
   FOR INSERT TO authenticated WITH CHECK (

@@ -1,11 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import DashboardLayout from '@/components/DashboardLayout';
-// xlsx parsing is heavy: load the bulk-upload modal only when opened
-const BulkUploadModal = dynamic(() => import('@/components/BulkUploadModal'), { ssr: false });
 import {
   Users,
   Car,
@@ -19,10 +16,7 @@ import {
   Radio,
   CheckCircle2,
   XCircle,
-  FileSpreadsheet,
-  GraduationCap,
   UserCheck,
-  Building2,
   ShieldCheck,
   Camera,
   Trash2,
@@ -40,7 +34,6 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/providers/SessionProvider';
 import { useToast } from '@/components/providers/ToastProvider';
-import { ROLE_LABELS } from '@/lib/auth/roles';
 import { formatTimeOnly, isToday } from '@/lib/utils';
 import { AccessLog } from '@/types/database';
 
@@ -49,15 +42,12 @@ export default function DashboardPage() {
   const [insideCount, setInsideCount] = useState<number>(0);
   const [recentTab, setRecentTab] = useState<'entry' | 'exit'>('entry');
   const [loading, setLoading] = useState(false);
-  const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   // User identity comes from the shared, server-verified session
-  const { user, can } = useSession();
+  const { can } = useSession();
   const toast = useToast();
-  const userRole = user?.role ?? 'viewer';
-  const userFullName = user?.fullName ?? '';
-  const userDepartment = user ? ROLE_LABELS[user.role] : '';
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [hourly, setHourly] = useState<Array<{ label: string; entries: number; exits: number; denied: number }>>([]);
   const inFlightRef = useRef(false);
 
   // Real Counts from Database (strictly starts at 0, no fake data)
@@ -142,6 +132,7 @@ export default function DashboardPage() {
         setEntriesTodayCount(s.entriesToday || 0);
         setExitsTodayCount(s.exitsToday || 0);
         setDeniedTodayCount(s.deniedToday || 0);
+        setHourly(Array.isArray(s.hourlyDistribution) ? s.hourlyDistribution : []);
       }
 
       setLastSyncedAt(
@@ -202,45 +193,19 @@ export default function DashboardPage() {
   );
   const activeRecentLogs = recentTab === 'entry' ? recentEntries : recentExits;
 
-  // Real Chart trend data based on fetched logs
-  const chartData = useMemo(() => {
-    const hours = ['07 AM', '08 AM', '09 AM', '10 AM', '11 AM', '12 PM', '01 PM', '02 PM', '03 PM', '04 PM'];
-    return hours.map((h) => {
-      // Check how many logs match this hour
-      const matchingEntries = logs.filter((l) => {
-        if (l.direction !== 'entry') return false;
-        const d = new Date(l.scanned_at);
-        const logHour = d.toLocaleTimeString([], { hour: '2-digit', hour12: true });
-        return logHour.includes(h.slice(0, 2));
-      }).length;
-
-      const matchingExits = logs.filter((l) => {
-        if (l.direction !== 'exit') return false;
-        const d = new Date(l.scanned_at);
-        const logHour = d.toLocaleTimeString([], { hour: '2-digit', hour12: true });
-        return logHour.includes(h.slice(0, 2));
-      }).length;
-
-      return {
-        hour: h,
-        entries: matchingEntries,
-        exits: matchingExits,
-      };
-    });
-  }, [logs]);
+  // Today's hourly traffic, bucketed on the server in campus time (Asia/Manila).
+  // Previously computed from only the last 30 log rows, for 7 AM–4 PM, and
+  // without AM/PM (a 7 PM scan was drawn at 7 AM).
+  const chartData = useMemo(
+    () => hourly.map((h) => ({ hour: h.label, entries: h.entries, exits: h.exits, denied: h.denied })),
+    [hourly]
+  );
+  const chartHasData = chartData.some((d) => d.entries + d.exits + d.denied > 0);
 
   return (
     <DashboardLayout
-      title={
-        userRole === 'faculty'
-          ? 'Faculty & Department Attendance Portal'
-          : 'Automated Gate System • Command Center'
-      }
-      subtitle={
-        userRole === 'faculty'
-          ? `Welcome, ${userFullName} • ${userDepartment} Verification Dashboard`
-          : 'Real-time campus vehicle entry, RFID authentication, and turnstile monitoring'
-      }
+      title="Automated Gate System • Command Center"
+      subtitle="Real-time campus vehicle entry, RFID authentication, and turnstile monitoring"
     >
       <div className="space-y-5">
         {loadError && (
@@ -251,40 +216,6 @@ export default function DashboardPage() {
             </button>
           </div>
         )}
-        {/* Special Faculty Portal Banner (limited view, quick Excel verification upload) */}
-        {userRole === 'faculty' && (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl border border-blue-200 bg-gradient-to-r from-blue-50 via-indigo-50 to-white p-5 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-md">
-                <GraduationCap className="h-6 w-6" />
-              </div>
-              <div>
-                <div className="text-sm font-black text-slate-900">
-                  Faculty Student Verification & Attendance Center
-                </div>
-                <p className="text-xs text-slate-600">
-                  Upload the student verification masterlist (.xlsx/.csv) or review students who entered today.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setBulkModalOpen(true)}
-                className="flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-800 transition cursor-pointer"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                <span>Upload Student Verification File</span>
-              </button>
-              <Link
-                href="/students"
-                className="rounded-xl border border-blue-300 bg-white px-3.5 py-2.5 text-xs font-bold text-blue-800 shadow-sm hover:bg-blue-50 transition"
-              >
-                View Students
-              </Link>
-            </div>
-          </div>
-        )}
-
         {/* Live Sync Status Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900 shadow-xs">
           <div className="flex items-center gap-2.5">
@@ -418,7 +349,9 @@ export default function DashboardPage() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Campus Inflow & Outflow Traffic</h3>
-                <p className="text-xs text-slate-500">Hourly student and vehicle access density</p>
+                <p className="text-xs text-slate-500">
+                  Today&apos;s hourly entries and exits (Philippine time){!chartHasData && !loading ? ' — no scans yet today' : ''}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
@@ -444,8 +377,8 @@ export default function DashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                  <XAxis dataKey="hour" tick={{ fontSize: 11 }} stroke="#94a3b8" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" />
+                  <XAxis dataKey="hour" tick={{ fontSize: 10 }} stroke="#94a3b8" interval={2} />
+                  <YAxis tick={{ fontSize: 11 }} stroke="#94a3b8" allowDecimals={false} />
                   <Tooltip />
                   <Area
                     type="monotone"
@@ -468,53 +401,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Right Column: Faculty Department Summary OR Gate Hardware Health */}
-          {userRole === 'faculty' ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Department Status</h3>
-                  <p className="text-xs text-slate-500">{userDepartment}</p>
-                </div>
-                <div className="rounded-lg bg-blue-50 p-1.5 text-blue-700">
-                  <Building2 className="h-4 w-4" />
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-600">Enrolled Students</span>
-                    <span className="font-bold text-slate-900">{verifiedStudentCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-600">Faculty Members</span>
-                    <span className="font-bold text-slate-900">{facultyCount}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-600">Active Campus Taps</span>
-                    <span className="font-bold text-emerald-700">{entriesTodayCount}</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-xs text-blue-900 space-y-2">
-                  <div className="font-bold flex items-center gap-1.5">
-                    <FileSpreadsheet className="h-4 w-4 text-blue-700" />
-                    Quick Masterlist Upload
-                  </div>
-                  <p className="text-[11px] text-blue-700">
-                    You can upload an Excel (.xlsx) file anytime to verify enrolled students.
-                  </p>
-                  <button
-                    onClick={() => setBulkModalOpen(true)}
-                    className="w-full rounded-lg bg-blue-700 py-2 text-center text-xs font-bold text-white hover:bg-blue-800 transition cursor-pointer"
-                  >
-                    Upload Excel File
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
+          {/* Right Column: Gate Hardware Health */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -580,7 +467,6 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
-          )}
         </div>
 
         {/* Bottom Section: Separated Recent Entries and Recent Exits */}
@@ -755,15 +641,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Bulk Upload Modal (accessible by Faculty & Admin) */}
-      {bulkModalOpen && <BulkUploadModal
-        isOpen={bulkModalOpen}
-        onClose={() => setBulkModalOpen(false)}
-        onSuccess={() => {
-          fetchDashboardData();
-        }}
-        currentRole={userRole}
-      />}
     </DashboardLayout>
   );
 }

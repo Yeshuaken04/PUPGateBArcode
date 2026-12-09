@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'admin' | 'faculty' | 'guard' | 'viewer';
+export type UserRole = 'super_admin' | 'admin' | 'guard';
 export type StudentStatus = 'active' | 'inactive' | 'suspended' | 'graduated';
 export type PersonType = 'student' | 'faculty' | 'staff' | 'visitor';
 export type GateDirection = 'entry' | 'exit' | 'both';

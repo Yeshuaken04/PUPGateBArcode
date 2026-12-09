@@ -9,24 +9,20 @@ import type { UserRole } from '@/types/database';
  * Role mapping to the "Super Admin / Admin / Regular User" model:
  *   super_admin  -> Super Admin
  *   admin        -> Admin
- *   guard, faculty, viewer -> Regular users with different operational scopes
+ *   guard        -> Regular user (gate operations)
  */
-export const ALL_ROLES: UserRole[] = ['super_admin', 'admin', 'guard', 'faculty', 'viewer'];
+export const ALL_ROLES: UserRole[] = ['super_admin', 'admin', 'guard'];
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super Admin',
   admin: 'Administrator',
   guard: 'Security Guard',
-  faculty: 'Faculty',
-  viewer: 'Viewer',
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   super_admin: 'Full system control: user & admin management, roles, system configuration, audit logs and monitoring.',
-  admin: 'Manages directory, vehicles, gates, reports and lower-privilege accounts (guards, faculty, viewers).',
+  admin: 'Manages directory, vehicles, gates, reports and security guard accounts.',
   guard: 'Operates the live scanner and barrier, issues visitor passes, views logs.',
-  faculty: 'Manages the student directory and views reports.',
-  viewer: 'Read-only access to dashboards, directory, logs and reports.',
 };
 
 export type Permission =
@@ -51,19 +47,19 @@ export type Permission =
   | 'viewSystemHealth';
 
 const P: Record<Permission, UserRole[]> = {
-  viewDashboard: ['super_admin', 'admin', 'guard', 'faculty', 'viewer'],
+  viewDashboard: ['super_admin', 'admin', 'guard'],
   operateScanner: ['super_admin', 'admin', 'guard'],
   manualOpenGate: ['super_admin', 'admin', 'guard'],
-  viewStudents: ['super_admin', 'admin', 'guard', 'faculty', 'viewer'],
-  manageStudents: ['super_admin', 'admin', 'faculty'],
-  manageVisitors: ['super_admin', 'admin', 'faculty', 'guard'],
+  viewStudents: ['super_admin', 'admin', 'guard'],
+  manageStudents: ['super_admin', 'admin'],
+  manageVisitors: ['super_admin', 'admin', 'guard'],
   deleteStudents: ['super_admin', 'admin'],
   manageVehicles: ['super_admin', 'admin'],
-  viewLogs: ['super_admin', 'admin', 'guard', 'faculty', 'viewer'],
+  viewLogs: ['super_admin', 'admin', 'guard'],
   deleteLogs: ['super_admin', 'admin'],
   purgeLogs: ['super_admin'],
-  viewReports: ['super_admin', 'admin', 'faculty', 'viewer'],
-  exportData: ['super_admin', 'admin', 'faculty'],
+  viewReports: ['super_admin', 'admin'],
+  exportData: ['super_admin', 'admin'],
   manageGates: ['super_admin', 'admin'],
   manageUsers: ['super_admin', 'admin'],
   manageAdmins: ['super_admin'],
@@ -84,7 +80,7 @@ export function isValidRole(value: unknown): value is UserRole {
 /** Roles that `actor` is allowed to assign/modify. Prevents privilege escalation. */
 export function assignableRoles(actor: UserRole | null | undefined): UserRole[] {
   if (actor === 'super_admin') return [...ALL_ROLES];
-  if (actor === 'admin') return ['guard', 'faculty', 'viewer'];
+  if (actor === 'admin') return ['guard'];
   return [];
 }
 

@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { requireUser } from '@/lib/auth/session';
+import { hourLabel, startOfLocalDay } from '@/lib/time';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+
+/**
+ * Campus time zone. Servers (Netlify) run in UTC, so using Date#getHours()
+ * put a 7 PM Philippine scan in the "11 AM" bucket and started "today" at
+ * 8 AM local time. All bucketing is done in this zone instead.
+ */
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Manila';
 
 export async function GET(request: NextRequest) {
   const auth = await requireUser('viewDashboard');
@@ -16,12 +23,11 @@ export async function GET(request: NextRequest) {
 
     // Period start
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-    let periodStart = todayStart;
+    let periodStart = startOfLocalDay(now, APP_TIMEZONE);
     if (period === 'weekly') {
       periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     } else if (period === 'monthly') {
-      periodStart = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0);
+      periodStart = startOfLocalDay(now, APP_TIMEZONE, true);
     }
     const since = periodStart.toISOString();
     const head = { count: 'exact' as const, head: true };
@@ -59,34 +65,19 @@ export async function GET(request: NextRequest) {
         .limit(5000),
     ]);
 
-    // Build hourly buckets (06 AM to 08 PM)
-    const hours = ['06 AM', '07 AM', '08 AM', '09 AM', '10 AM', '11 AM', '12 PM', '01 PM', '02 PM', '03 PM', '04 PM', '05 PM', '06 PM', '07 PM', '08 PM'];
-    const hourlyMap: Record<string, { label: string; entries: number; exits: number; denied: number }> = {};
-    for (const h of hours) {
-      hourlyMap[h] = { label: h, entries: 0, exits: 0, denied: 0 };
+    // Hourly buckets for all 24 hours, in campus local time (no scan is dropped)
+    const hourly = Array.from({ length: 24 }, (_, h) => ({ hour: h, label: hourLabel(h), entries: 0, exits: 0, denied: 0 }));
+    const hourFmt = new Intl.DateTimeFormat('en-US', { timeZone: APP_TIMEZONE, hour: '2-digit', hourCycle: 'h23' });
+    for (const log of logsData || []) {
+      const h = Number(hourFmt.format(new Date(log.scanned_at))) % 24;
+      const bucket = hourly[h];
+      if (!bucket) continue;
+      if (log.result === 'denied') bucket.denied += 1;
+      else if (log.result === 'allowed' && log.direction === 'entry') bucket.entries += 1;
+      else if (log.result === 'allowed' && log.direction === 'exit') bucket.exits += 1;
     }
 
-    if (logsData && logsData.length > 0) {
-      for (const log of logsData) {
-        const d = new Date(log.scanned_at);
-        const h24 = d.getHours();
-        const ampm = h24 >= 12 ? 'PM' : 'AM';
-        const h12 = h24 % 12 || 12;
-        const formattedHour = `${String(h12).padStart(2, '0')} ${ampm}`;
-
-        if (hourlyMap[formattedHour]) {
-          if (log.result === 'denied') {
-            hourlyMap[formattedHour].denied += 1;
-          } else if (log.direction === 'entry') {
-            hourlyMap[formattedHour].entries += 1;
-          } else if (log.direction === 'exit') {
-            hourlyMap[formattedHour].exits += 1;
-          }
-        }
-      }
-    }
-
-    const hourlyDistribution = Object.values(hourlyMap);
+    const hourlyDistribution = hourly.map(({ label, entries, exits, denied }) => ({ label, entries, exits, denied }));
 
     const safeTotal = totalScans || 0;
     const safeAllowed = allowedScans || 0;
@@ -107,6 +98,8 @@ export async function GET(request: NextRequest) {
           totalScans: safeTotal,
           approvalRate,
           hourlyDistribution,
+          timeZone: APP_TIMEZONE,
+          periodStart: periodStart.toISOString(),
         },
       },
       {

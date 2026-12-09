@@ -40,6 +40,14 @@ async function countActiveSuperAdmins(): Promise<number> {
   return count ?? 0;
 }
 
+/**
+ * Accounts still holding a retired role (faculty / viewer, before the
+ * 20261209 migration converts them) can only be reassigned by a Super Admin.
+ */
+function canManageTarget(actor: UserRole, targetRole: unknown): boolean {
+  return isValidRole(targetRole) ? canManageRole(actor, targetRole) : actor === 'super_admin';
+}
+
 function forbidden(msg: string) {
   return NextResponse.json({ error: msg }, { status: 403 });
 }
@@ -63,7 +71,7 @@ export async function GET() {
       ...p,
       email: u?.email ?? null,
       last_sign_in_at: u?.last_sign_in_at ?? null,
-      manageable: p.id !== auth.ctx.userId && isValidRole(p.role) && canManageRole(auth.ctx.role, p.role),
+      manageable: p.id !== auth.ctx.userId && canManageTarget(auth.ctx.role, p.role),
       is_self: p.id === auth.ctx.userId,
     };
   });
@@ -104,7 +112,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error?.message || 'Could not create user' }, { status });
   }
 
-  // The DB trigger creates the profile as 'viewer'; set the intended role here.
+  // The DB trigger creates the profile deactivated (no access); set the intended role and activate it here.
   const { error: profErr } = await sb
     .from('profiles')
     .upsert({ id: created.user.id, full_name, role, active: true }, { onConflict: 'id' });
@@ -138,7 +146,7 @@ export async function PATCH(request: NextRequest) {
   const sb = getAdminClient();
 
   const { data: target } = await sb.from('profiles').select('id, role, active, full_name').eq('id', id).maybeSingle();
-  if (!target || !isValidRole(target.role)) {
+  if (!target) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
@@ -146,7 +154,7 @@ export async function PATCH(request: NextRequest) {
   if (isSelf && (role !== undefined || active !== undefined)) {
     return forbidden('You cannot change your own role or status. Ask another Super Admin.');
   }
-  if (!isSelf && !canManageRole(actor.role, target.role)) {
+  if (!isSelf && !canManageTarget(actor.role, target.role)) {
     return forbidden(`Your role cannot modify ${target.role} accounts.`);
   }
   if (role && !canManageRole(actor.role, role)) {

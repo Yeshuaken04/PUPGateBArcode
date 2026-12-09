@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import * as XLSX from 'xlsx';
+import { normalizeHeader, normalizeId, normalizePhone } from '@/lib/import/normalize';
 import {
   X,
   Upload,
@@ -17,7 +18,6 @@ import {
   RefreshCw,
   FileText,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { PersonType, StudentStatus } from '@/types/database';
 
 interface BulkUploadModalProps {
@@ -49,8 +49,41 @@ interface ParsedRow {
   errors: string[];
 }
 
-const NAME_REGEX = /^[a-zA-Z\s.,'-]+$/;
+// Keep these in step with src/lib/validation/schemas.ts (the server re-validates every row).
+const NAME_REGEX = /^[\p{L}\p{M}\s.,'-]+$/u;
 const PHONE_REGEX = /^(09|\+639)\d{9}$/;
+const ID_NUMBER_REGEX = /^[A-Za-z0-9][A-Za-z0-9-]{1,28}[A-Za-z0-9]$/;
+
+const FIELD_LABELS: Record<string, string> = {
+  student_number: 'ID Number',
+  first_name: 'First Name',
+  middle_name: 'Middle Name',
+  last_name: 'Last Name',
+  person_type: 'Role / Category',
+  department: 'Department',
+  course: 'Course',
+  year_level: 'Year Level',
+  section: 'Section (max 10 characters)',
+  contact_number: 'Contact Number',
+  rfid_uid: 'RFID UID',
+  qr_code: 'QR Code',
+  status: 'Status',
+};
+
+/** Server rowErrors use 1-based positions in the submitted batch; map them back to spreadsheet rows. */
+function mapServerRowErrors(rowErrors: unknown, submitted: ParsedRow[]): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  if (!Array.isArray(rowErrors)) return out;
+  for (const e of rowErrors as Array<{ row?: number; errors?: Record<string, string[] | undefined> }>) {
+    const src = typeof e?.row === 'number' ? submitted[e.row - 1] : undefined;
+    if (!src) continue;
+    const msgs = Object.entries(e.errors || {}).flatMap(([field, list]) =>
+      (list || []).map((m) => `${FIELD_LABELS[field] ?? field}: ${m}`)
+    );
+    out.set(src.rowIndex, msgs.length ? msgs : ['Rejected by server validation.']);
+  }
+  return out;
+}
 
 export default function BulkUploadModal({
   isOpen,
@@ -182,9 +215,8 @@ export default function BulkUploadModal({
           // Helper to find column regardless of casing / spaces
           const getVal = (...keys: string[]): string => {
             for (const key of keys) {
-              const match = Object.keys(row).find(
-                (k) => k.trim().toLowerCase().replace(/[-_ ]/g, '') === key.toLowerCase().replace(/[-_ ]/g, '')
-              );
+              const wanted = normalizeHeader(key);
+              const match = Object.keys(row).find((k) => normalizeHeader(k) === wanted);
               if (match && row[match] !== undefined && row[match] !== null) {
                 return String(row[match]).trim();
               }
@@ -192,16 +224,23 @@ export default function BulkUploadModal({
             return '';
           };
 
-          const idNum = getVal('id', 'studentnumber', 'idnumber', 'student_number', 'employeeid', 'idnum');
+          const idNum = normalizeId(
+            getVal(
+              'id', 'id / student number', 'studentnumber', 'idnumber', 'student_number', 'studentid',
+              'studentno', 'idno', 'employeeid', 'employeenumber', 'employeeno', 'facultyid', 'idnum'
+            )
+          );
           const firstName = getVal('firstname', 'first_name', 'pangalan');
           const middleName = getVal('middlename', 'middle_name', 'mi', 'm.i.');
           const lastName = getVal('lastname', 'last_name', 'apelyido');
-          const rawRole = getVal('role', 'person_type', 'type', 'category', 'persontype');
+          const rawRole = getVal('role', 'role / category', 'person_type', 'type', 'category', 'persontype');
           const department = getVal('department', 'dept', 'departamento', 'college', 'office');
           const course = getVal('course', 'curso', 'program');
           const rawYear = getVal('yearlevel', 'year_level', 'year', 'level', 'taon');
           const section = getVal('section', 'sec');
-          const contact = getVal('contactnumber', 'contact_number', 'contact', 'phone', 'mobile');
+          const contact = normalizePhone(
+            getVal('contactnumber', 'contact_number', 'contact', 'contactno', 'phone', 'mobile', 'mobilenumber')
+          );
           const rfid = getVal('rfiduid', 'rfid_uid', 'rfid', 'carduid', 'card');
           const qr = getVal('qrcode', 'qr_code', 'qr');
           const rawStatus = getVal('status', 'estado');
@@ -214,6 +253,10 @@ export default function BulkUploadModal({
             errors.push('ID / Student Number is required.');
           } else if (idNum === '-1' || idNum.startsWith('-')) {
             errors.push('Negative numbers or "-1" are not allowed in ID.');
+          } else if (!ID_NUMBER_REGEX.test(idNum)) {
+            errors.push(
+              `ID "${idNum}" may only contain letters, numbers and hyphens (3–30 characters, e.g. 2021-12345 or FAC-2023-010).`
+            );
           }
 
           // Strict Name Check (letters only, NO numbers or -1)
@@ -294,6 +337,14 @@ export default function BulkUploadModal({
             }
           }
 
+          // Length limits enforced by the server (src/lib/validation/schemas.ts)
+          if (firstName.length > 50 || lastName.length > 50 || middleName.length > 50) {
+            errors.push('Names may be at most 50 characters each.');
+          }
+          if (department.length > 80) errors.push('Department may be at most 80 characters.');
+          if (course.length > 80) errors.push('Course may be at most 80 characters.');
+          if (section.length > 10) errors.push(`Section "${section}" is longer than 10 characters.`);
+
           // Status Check
           let status: StudentStatus = 'active';
           const lowerStatus = rawStatus.toLowerCase();
@@ -346,8 +397,6 @@ export default function BulkUploadModal({
     setUploadError(null);
 
     try {
-      const supabase = createClient();
-
       const batchData = validRows.map((r) => ({
         student_number: r.student_number,
         first_name: r.first_name,
@@ -385,9 +434,23 @@ export default function BulkUploadModal({
         }),
       });
 
-      const resData = await res.json();
+      const resData = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(resData.error || 'Database upload failed.');
+        // Show server-side rejections on the exact spreadsheet rows instead of one generic error.
+        const rejected = mapServerRowErrors(resData?.rowErrors, validRows);
+        if (rejected.size > 0) {
+          setParsedRows((prev) =>
+            prev.map((r) =>
+              rejected.has(r.rowIndex) ? { ...r, isValid: false, errors: [...r.errors, ...rejected.get(r.rowIndex)!] } : r
+            )
+          );
+          setFilterView('invalid');
+          const rows = [...rejected.keys()].sort((a, b) => a - b);
+          throw new Error(
+            `${rows.length} row(s) were rejected and are now marked as invalid below (row ${rows.slice(0, 10).join(', ')}${rows.length > 10 ? ', …' : ''}). Nothing was imported — fix them or remove them and try again.`
+          );
+        }
+        throw new Error(resData?.error || `Upload failed (HTTP ${res.status}).`);
       }
       setUploadProgress(100);
 

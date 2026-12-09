@@ -46,7 +46,7 @@ export default function StudentsPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const { user, can } = useSession();
   const toast = useToast();
-  const currentUserRole = user?.role ?? 'viewer';
+  const currentUserRole = user?.role ?? null;
   const canEdit = can('manageVisitors');
   const canDelete = can('deleteStudents');
 

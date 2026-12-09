@@ -180,10 +180,10 @@ The old hard-coded `admin / guard` demo logins were removed. Sign in with a real
 | Role | Can do |
 |---|---|
 | Super Admin | Everything, incl. managing admins, system scanner policy, audit log, purging logs |
-| Admin | Directory, vehicles, gates, reports, manage guard/faculty/viewer accounts, system monitor |
+| Admin | Directory, vehicles, gates, reports, manage guard accounts, system monitor |
 | Guard | Live scanner, manual barrier override, visitor passes, view logs |
-| Faculty | Manage directory, reports |
-| Viewer | Read-only |
+
+New sign-ups start **deactivated** and have no access until a Super Admin / Admin creates or activates the account with a role.
 
 Every API route enforces these on the server (`src/lib/auth/session.ts`, `src/lib/auth/roles.ts`); the UI only hides what the server would refuse.
 
