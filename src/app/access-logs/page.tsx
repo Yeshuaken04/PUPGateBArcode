@@ -200,19 +200,19 @@ function AccessLogsContent() {
               <div className="mt-2 text-3xl font-black text-emerald-950">{stats.entriesTotal}</div>
               <div className="text-[11px] font-medium text-emerald-700">Inbound transactions</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl   glass p-4 ">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Authorized In
                 </span>
-                <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
+                <div className="rounded-xl bg-emerald-50/70 p-2 text-emerald-600">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-2 text-3xl font-black text-slate-900">{stats.entriesAllowed}</div>
-              <div className="text-[11px] font-medium text-slate-400">Barrier opened</div>
+              <div className="text-[11px] font-medium text-slate-500">Barrier opened</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl   glass p-4 ">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Denied Entry
@@ -222,7 +222,7 @@ function AccessLogsContent() {
                 </div>
               </div>
               <div className="mt-2 text-3xl font-black text-red-600">{stats.entriesDenied}</div>
-              <div className="text-[11px] font-medium text-slate-400">Unauthorized attempts</div>
+              <div className="text-[11px] font-medium text-slate-500">Unauthorized attempts</div>
             </div>
             <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4 shadow-sm">
               <div className="flex items-center justify-between">
@@ -253,29 +253,29 @@ function AccessLogsContent() {
               <div className="mt-2 text-3xl font-black text-rose-950">{stats.exitsTotal}</div>
               <div className="text-[11px] font-medium text-rose-700">Outbound departures</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl   glass p-4 ">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Authorized Out
                 </span>
-                <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
+                <div className="rounded-xl bg-emerald-50/70 p-2 text-emerald-600">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-2 text-3xl font-black text-slate-900">{stats.exitsAllowed}</div>
-              <div className="text-[11px] font-medium text-slate-400">Verified exits</div>
+              <div className="text-[11px] font-medium text-slate-500">Verified exits</div>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl   glass p-4 ">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Denied Exit
                 </span>
-                <div className="rounded-xl bg-amber-50 p-2 text-amber-600">
+                <div className="rounded-xl bg-amber-50/70 p-2 text-amber-600">
                   <ShieldAlert className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-2 text-3xl font-black text-amber-600">{stats.exitsDenied}</div>
-              <div className="text-[11px] font-medium text-slate-400">Flagged exit attempts</div>
+              <div className="text-[11px] font-medium text-slate-500">Flagged exit attempts</div>
             </div>
             <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 shadow-sm">
               <div className="flex items-center justify-between">
@@ -293,17 +293,17 @@ function AccessLogsContent() {
         )}
 
         {/* Main Log Management Card */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="rounded-2xl   glass p-5  space-y-4">
           {/* Top Bar: Tabs & Quick Action buttons */}
-          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-900/[0.06] pb-4 lg:flex-row lg:items-center lg:justify-between">
             {/* View Mode Switcher */}
-            <div className="flex rounded-xl bg-slate-100 p-1">
+            <div className="flex rounded-xl bg-white/50 p-1">
               <button
                 type="button"
                 onClick={() => switchMode('entry')}
                 className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-bold transition ${
                   mode === 'entry'
-                    ? 'bg-white text-emerald-800 shadow-sm'
+                    ? 'bg-white/60 text-emerald-800 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -319,7 +319,7 @@ function AccessLogsContent() {
                 onClick={() => switchMode('exit')}
                 className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-bold transition ${
                   mode === 'exit'
-                    ? 'bg-white text-rose-800 shadow-sm'
+                    ? 'bg-white/60 text-rose-800 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -335,13 +335,13 @@ function AccessLogsContent() {
                 onClick={() => switchMode('all')}
                 className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs sm:text-sm font-bold transition ${
                   mode === 'all'
-                    ? 'bg-white text-slate-900 shadow-sm'
+                    ? 'bg-white/60 text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <ClipboardList className="h-4 w-4 text-slate-500" />
                 <span>All Logs</span>
-                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-800">
+                <span className="rounded-full bg-slate-900/10 px-2 py-0.5 text-xs text-slate-800">
                   {stats.allTotal}
                 </span>
               </button>
@@ -352,7 +352,7 @@ function AccessLogsContent() {
               <button
                 onClick={loadLogs}
                 disabled={loading}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex items-center gap-1.5 rounded-xl   glass-field px-3 py-2 text-xs font-semibold text-slate-700 "
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -371,18 +371,18 @@ function AccessLogsContent() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* Live Search Input */}
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search plate number (e.g., ABC-1234) or student name (e.g., Juan)..."
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-10 text-sm outline-none placeholder:text-slate-400 focus:border-pup-700"
+                className="w-full rounded-xl   glass-field py-2.5 pl-10 pr-10 text-sm outline-none placeholder:text-slate-400 focus:border-pup-700"
               />
               {search && (
                 <button
                   onClick={() => setSearch('')}
-                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-3 text-slate-500 hover:text-slate-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -394,7 +394,7 @@ function AccessLogsContent() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-pup-700"
+                className="rounded-xl   glass-field px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-pup-700"
               >
                 <option value="all">All Statuses</option>
                 <option value="allowed">Authorized Only</option>
@@ -404,7 +404,7 @@ function AccessLogsContent() {
               <select
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value as any)}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-pup-700"
+                className="rounded-xl   glass-field px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-pup-700"
               >
                 <option value="all">All Time</option>
                 <option value="today">Today Only</option>
@@ -417,7 +417,7 @@ function AccessLogsContent() {
                     setStatusFilter('all');
                     setDateFilter('all');
                   }}
-                  className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="rounded-xl glass-field px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-white/60"
                 >
                   Reset
                 </button>
@@ -429,20 +429,20 @@ function AccessLogsContent() {
           {search && (
             <div className="flex items-center gap-2 text-xs text-slate-600">
               <span>Matching results for:</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 px-3 py-1 font-bold text-slate-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/10 px-3 py-1 font-bold text-slate-800">
                 "{search}"
                 <button onClick={() => setSearch('')} className="hover:text-red-600">
                   <X className="h-3 w-3" />
                 </button>
               </span>
-              <span className="text-slate-400">({filteredLogs.length} found)</span>
+              <span className="text-slate-500">({filteredLogs.length} found)</span>
             </div>
           )}
 
           {/* Logs Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-xl border border-slate-900/10">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+              <thead className="bg-white/40 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-3.5 py-3">Date / Time</th>
                   <th className="px-3.5 py-3">Direction</th>
@@ -455,7 +455,7 @@ function AccessLogsContent() {
                   <th className="px-3.5 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-slate-900/[0.06] bg-white/60">
                 {filteredLogs.length > 0 ? (
                   filteredLogs.map((log) => {
                     const isAllowed = log.result === 'allowed';
@@ -464,11 +464,11 @@ function AccessLogsContent() {
                     const vehicle = log.vehicle;
 
                     return (
-                      <tr key={log.id} className="hover:bg-slate-50/70 transition">
+                      <tr key={log.id} className="hover:bg-white/50 transition">
                         {/* Timestamp */}
                         <td className="whitespace-nowrap px-3.5 py-3">
                           <div className="font-bold text-slate-900">{formatTimeOnly(log.scanned_at)}</div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500">
                             {formatDateTime(log.scanned_at).split(',')[0]}
                           </div>
                         </td>
@@ -476,11 +476,11 @@ function AccessLogsContent() {
                         {/* Direction Badge */}
                         <td className="whitespace-nowrap px-3.5 py-3">
                           {isEntry ? (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50/70 px-2 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
                               <ArrowDownLeft className="h-3 w-3 text-emerald-600" /> ENTRY
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-800 border border-rose-200">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50/70 px-2 py-0.5 text-xs font-bold text-rose-800 border border-rose-200">
                               <ArrowUpRight className="h-3 w-3 text-rose-600" /> EXIT
                             </span>
                           )}
@@ -488,7 +488,7 @@ function AccessLogsContent() {
 
                         {/* Plate Number (Prominent Badge) */}
                         <td className="whitespace-nowrap px-3.5 py-3">
-                          <span className="inline-block rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-slate-900 shadow-sm">
+                          <span className="inline-block rounded-md border border-slate-900/15 bg-white/50 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-slate-900 shadow-sm">
                             {vehicle?.plate_number || 'NO PLATE'}
                           </span>
                         </td>
@@ -508,7 +508,7 @@ function AccessLogsContent() {
                           <div className="text-xs font-semibold text-slate-800">
                             {vehicle?.brand_model || '—'}
                           </div>
-                          <div className="text-[11px] text-slate-400 capitalize">
+                          <div className="text-[11px] text-slate-500 capitalize">
                             {vehicle?.vehicle_type || 'N/A'} {vehicle?.color ? `• ${vehicle.color}` : ''}
                           </div>
                         </td>
@@ -547,7 +547,7 @@ function AccessLogsContent() {
                           {can('deleteLogs') && <button
                             onClick={() => handleDeleteLog(log.id)}
                             title="Delete Log"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50/70 hover:text-rose-600 transition"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>}
@@ -558,7 +558,7 @@ function AccessLogsContent() {
                 ) : (
                   <tr>
                     <td colSpan={9} className="py-12 text-center">
-                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                      <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/50 text-slate-500">
                         <Search className="h-5 w-5" />
                       </div>
                       <div className="text-sm font-bold text-slate-800">No logs found</div>

@@ -56,12 +56,12 @@ export default function SystemMonitorPage() {
           </Button>
         </div>
 
-        {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
+        {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-sm text-rose-800">{error}</div>}
 
         {data && (
           <>
             {(!data.migrationApplied || !data.security.deviceSecretConfigured || data.security.deviceSecretIsKnownLeakedValue) && (
-              <Card className="border-amber-300 bg-amber-50 p-4">
+              <Card className="border-amber-300 bg-amber-50/70 p-4">
                 <div className="flex gap-3 text-sm text-amber-900">
                   <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
                   <ul className="list-disc space-y-1 pl-4">
@@ -88,7 +88,7 @@ export default function SystemMonitorPage() {
               <CardHeader title={<span className="inline-flex items-center gap-2"><Database className="h-4 w-4" /> Tables</span>} description="Row counts and per-query latency" />
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                  <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] uppercase tracking-wide text-slate-500">
                     <tr>
                       <th scope="col" className="px-5 py-2">Table</th>
                       <th scope="col" className="px-3 py-2 text-right">Rows</th>
@@ -96,7 +96,7 @@ export default function SystemMonitorPage() {
                       <th scope="col" className="px-5 py-2">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-900/[0.06]">
                     {data.database.tables.map((t) => (
                       <tr key={t.name}>
                         <td className="px-5 py-2 font-mono text-xs">{t.name}</td>
@@ -113,7 +113,7 @@ export default function SystemMonitorPage() {
             <Card>
               <CardHeader title="Gate controllers" description="Last heartbeat reported by Cloud Controller hardware" />
               {data.controllers?.controllers?.length ? (
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-slate-900/[0.06]">
                   {data.controllers.controllers.map((c: any) => {
                     const ageSec = c.lastHeartbeatAt ? (Date.now() - new Date(c.lastHeartbeatAt).getTime()) / 1000 : Infinity;
                     return (

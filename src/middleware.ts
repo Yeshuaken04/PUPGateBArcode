@@ -28,11 +28,14 @@ export async function middleware(request: NextRequest) {
   const isPublicRoute = pathname.startsWith('/login') || pathname.startsWith('/_next');
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseAnonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
-    return new NextResponse('Server misconfigured: Supabase environment variables are missing.', {
-      status: 500,
-    });
+    if (pathname !== '/setup') {
+      return NextResponse.rewrite(new URL('/setup', request.url));
+    }
+    return NextResponse.next({ request: { headers: request.headers } });
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {

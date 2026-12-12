@@ -482,10 +482,10 @@ export default function BulkUploadModal({
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/45 p-4 backdrop-blur-sm">
+      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-3xl glass-strong  overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-slate-900/[0.06] bg-white/40 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pup-700 text-white shadow-sm">
               <FileSpreadsheet className="h-5 w-5" />
@@ -501,7 +501,7 @@ export default function BulkUploadModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition"
+            className="rounded-xl p-2 text-slate-500 hover:bg-slate-900/10 hover:text-slate-700 transition"
           >
             <X className="h-5 w-5" />
           </button>
@@ -515,14 +515,14 @@ export default function BulkUploadModal({
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-xs text-amber-900">
                 <span className="font-bold">Strict system validation active:</span> Numbers or{' '}
-                <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold text-pup-800">-1</code> are not allowed in names,
+                <code className="rounded bg-white/60 px-1.5 py-0.5 font-mono font-bold text-pup-800">-1</code> are not allowed in names,
                 negative numbers are barred, and IDs must have a valid format.
               </div>
             </div>
             <button
               onClick={handleDownloadTemplate}
               type="button"
-              className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-bold text-amber-900 shadow-sm hover:bg-amber-100 transition"
+              className="inline-flex items-center gap-2 shrink-0 rounded-xl border border-amber-300 bg-white/60 px-3.5 py-2 text-xs font-bold text-amber-900 shadow-sm hover:bg-amber-100 transition"
             >
               <Download className="h-4 w-4 text-amber-700" />
               Download Excel Template
@@ -531,25 +531,25 @@ export default function BulkUploadModal({
 
           {/* Success Banner */}
           {uploadSuccessSummary && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 space-y-3">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-emerald-900 space-y-3">
               <div className="flex items-center gap-2.5 font-black text-emerald-950">
                 <CheckCircle2 className="h-6 w-6 text-emerald-600" />
                 Successfully uploaded and verified {uploadSuccessSummary.total} records in database!
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
-                <div className="rounded-xl bg-white p-2.5 shadow-xs border border-emerald-100">
+                <div className="rounded-xl bg-white/60 p-2.5 shadow-xs border border-emerald-100">
                   <div className="text-slate-500 font-medium">Students</div>
                   <div className="text-lg font-black text-pup-800">{uploadSuccessSummary.students}</div>
                 </div>
-                <div className="rounded-xl bg-white p-2.5 shadow-xs border border-emerald-100">
+                <div className="rounded-xl bg-white/60 p-2.5 shadow-xs border border-emerald-100">
                   <div className="text-slate-500 font-medium">Faculty / Teachers</div>
                   <div className="text-lg font-black text-blue-700">{uploadSuccessSummary.faculty}</div>
                 </div>
-                <div className="rounded-xl bg-white p-2.5 shadow-xs border border-emerald-100">
+                <div className="rounded-xl bg-white/60 p-2.5 shadow-xs border border-emerald-100">
                   <div className="text-slate-500 font-medium">Staff & Personnel</div>
                   <div className="text-lg font-black text-purple-700">{uploadSuccessSummary.staff}</div>
                 </div>
-                <div className="rounded-xl bg-white p-2.5 shadow-xs border border-emerald-100">
+                <div className="rounded-xl bg-white/60 p-2.5 shadow-xs border border-emerald-100">
                   <div className="text-slate-500 font-medium">Visitors</div>
                   <div className="text-lg font-black text-amber-700">{uploadSuccessSummary.visitors}</div>
                 </div>
@@ -559,7 +559,7 @@ export default function BulkUploadModal({
 
           {/* Error Banner */}
           {uploadError && (
-            <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
+            <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-xs font-semibold text-rose-800">
               <XCircle className="h-5 w-5 text-rose-600 shrink-0" />
               <div className="flex-1">{uploadError}</div>
             </div>
@@ -569,9 +569,9 @@ export default function BulkUploadModal({
           {!file && (
             <div
               onClick={() => fileInputRef.current?.click()}
-              className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/50 p-8 text-center cursor-pointer hover:border-pup-600 hover:bg-pup-50/30 transition group"
+              className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-900/15 bg-white/30 p-8 text-center cursor-pointer hover:border-pup-600 hover:bg-pup-50/30 transition group"
             >
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-pup-700 shadow-sm group-hover:scale-105 transition">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/60 text-pup-700 shadow-sm group-hover:scale-105 transition">
                 <Upload className="h-7 w-7" />
               </div>
               <div className="mt-3 text-sm font-bold text-slate-800">
@@ -593,7 +593,7 @@ export default function BulkUploadModal({
           {/* File Selected & Preview */}
           {file && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-900/10 bg-white/40 p-4">
                 <div className="flex items-center gap-3">
                   <FileSpreadsheet className="h-8 w-8 text-pup-700 shrink-0" />
                   <div>
@@ -613,7 +613,7 @@ export default function BulkUploadModal({
                       if (fileInputRef.current) fileInputRef.current.value = '';
                     }}
                     type="button"
-                    className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                    className="rounded-xl   glass-field px-3 py-1.5 text-xs font-bold text-slate-700 "
                   >
                     Change File
                   </button>
@@ -621,14 +621,14 @@ export default function BulkUploadModal({
               </div>
 
               {/* Status Tabs */}
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <div className="flex items-center justify-between border-b border-slate-900/10 pb-2">
                 <div className="flex items-center gap-2 text-xs font-bold">
                   <button
                     onClick={() => setFilterView('all')}
                     className={`rounded-lg px-3 py-1.5 transition ${
                       filterView === 'all'
                         ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-white/50 text-slate-600 hover:bg-slate-900/10'
                     }`}
                   >
                     All ({parsedRows.length})
@@ -638,7 +638,7 @@ export default function BulkUploadModal({
                     className={`flex items-center gap-1 rounded-lg px-3 py-1.5 transition ${
                       filterView === 'valid'
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        : 'bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100'
                     }`}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -649,7 +649,7 @@ export default function BulkUploadModal({
                     className={`flex items-center gap-1 rounded-lg px-3 py-1.5 transition ${
                       filterView === 'invalid'
                         ? 'bg-rose-600 text-white'
-                        : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                        : 'bg-rose-50/70 text-rose-700 hover:bg-rose-100'
                     }`}
                   >
                     <XCircle className="h-3.5 w-3.5" />
@@ -663,9 +663,9 @@ export default function BulkUploadModal({
               </div>
 
               {/* Preview Table */}
-              <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+              <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-900/10 bg-white/60">
                 <table className="w-full text-left text-xs">
-                  <thead className="sticky top-0 bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600">
+                  <thead className="sticky top-0 bg-white/50 text-[11px] uppercase tracking-wider text-slate-600">
                     <tr>
                       <th className="px-3 py-2.5">Row</th>
                       <th className="px-3 py-2.5">ID Number</th>
@@ -676,16 +676,16 @@ export default function BulkUploadModal({
                       <th className="px-3 py-2.5">Validation Note</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-900/[0.06]">
                     {displayRows.length > 0 ? (
                       displayRows.map((r) => (
                         <tr
                           key={r.rowIndex}
-                          className={`hover:bg-slate-50 transition ${
+                          className={`hover:bg-white/60 transition ${
                             !r.isValid ? 'bg-rose-50/50' : ''
                           }`}
                         >
-                          <td className="px-3 py-2 font-mono text-slate-400">#{r.rowIndex}</td>
+                          <td className="px-3 py-2 font-mono text-slate-500">#{r.rowIndex}</td>
                           <td className="px-3 py-2 font-mono font-bold text-slate-900">
                             {r.student_number || '—'}
                           </td>
@@ -728,14 +728,14 @@ export default function BulkUploadModal({
                                 {r.errors.join('; ')}
                               </span>
                             ) : (
-                              <span className="text-slate-400">Ready to verify</span>
+                              <span className="text-slate-500">Ready to verify</span>
                             )}
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-xs text-slate-400">
+                        <td colSpan={7} className="py-8 text-center text-xs text-slate-500">
                           No records found under this filter.
                         </td>
                       </tr>
@@ -748,12 +748,12 @@ export default function BulkUploadModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/80 px-6 py-4">
+        <div className="flex items-center justify-between border-t border-slate-900/[0.06] bg-white/40 px-6 py-4">
           <button
             onClick={onClose}
             type="button"
             disabled={isProcessing}
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition disabled:opacity-50"
+            className="rounded-xl   glass-field px-4 py-2.5 text-xs font-bold text-slate-700  transition disabled:opacity-50"
           >
             Close
           </button>

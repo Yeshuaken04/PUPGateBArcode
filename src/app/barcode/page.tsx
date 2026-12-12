@@ -412,7 +412,7 @@ export default function BarcodePage() {
       <div className="space-y-6">
         {/* Type Selector Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex rounded-xl bg-slate-100 p-1">
+          <div className="flex rounded-xl bg-white/50 p-1">
             <button
               onClick={() => setSelectedType('student')}
               className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition ${
@@ -451,7 +451,7 @@ export default function BarcodePage() {
           <button
             onClick={loadData}
             title="Refresh database records"
-            className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50 transition"
+            className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-white/60 transition"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -465,7 +465,7 @@ export default function BarcodePage() {
                 <Filter className="h-4 w-4 text-pup-700" />
                 <span>Filter by Course, Year Level (1-4), and Section</span>
               </div>
-              <span className="text-xs font-semibold text-pup-800 bg-pup-50 px-2.5 py-0.5 rounded-full border border-pup-200">
+              <span className="text-xs font-semibold text-pup-800 bg-pup-50/70 px-2.5 py-0.5 rounded-full border border-pup-200">
                 {filteredStudents.length} matching students
               </span>
             </div>
@@ -533,7 +533,7 @@ export default function BarcodePage() {
                   Name or Student ID
                 </label>
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
                   <input
                     type="text"
                     value={searchQuery}
@@ -585,7 +585,7 @@ export default function BarcodePage() {
                       ))}
                     </select>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                    <div className="rounded-xl border border-dashed border-slate-900/15 p-4 text-center text-xs text-slate-500">
                       No students match the selected course/year/section filter.
                     </div>
                   )}
@@ -604,7 +604,7 @@ export default function BarcodePage() {
                     <button
                       onClick={downloadBarcodeOnlyAsPng}
                       disabled={!activeStudent}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition disabled:opacity-50 cursor-pointer"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50/70 py-2.5 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition disabled:opacity-50 cursor-pointer"
                     >
                       <Barcode className="h-4 w-4 text-emerald-700" />
                       <span>Download Barcode Only (PNG Sticker)</span>
@@ -622,7 +622,7 @@ export default function BarcodePage() {
                     <button
                       onClick={() => setBulkModalOpen(true)}
                       disabled={filteredStudents.length === 0}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-pup-800 bg-white py-3 text-xs font-bold text-pup-900 shadow-sm hover:bg-pup-50 transition disabled:opacity-50 cursor-pointer"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-pup-800 bg-white/60 py-3 text-xs font-bold text-pup-900 shadow-sm hover:bg-pup-50/70 transition disabled:opacity-50 cursor-pointer"
                     >
                       <FileSpreadsheet className="h-4 w-4 text-pup-700" />
                       <span>
@@ -643,7 +643,7 @@ export default function BarcodePage() {
                     <select
                       value={selectedVehicleId}
                       onChange={(e) => setSelectedVehicleId(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-pup-700 font-mono"
+                      className="w-full rounded-xl glass-field px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-pup-700 font-mono"
                     >
                       {vehicles.map((v) => (
                         <option key={v.id} value={v.id}>
@@ -652,7 +652,7 @@ export default function BarcodePage() {
                       ))}
                     </select>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                    <div className="rounded-xl border border-dashed border-slate-900/15 p-4 text-center text-xs text-slate-500">
                       No vehicles currently registered in database.
                     </div>
                   )}
@@ -681,7 +681,7 @@ export default function BarcodePage() {
                     value={customValue}
                     onChange={(e) => setCustomValue(e.target.value.toUpperCase())}
                     placeholder="e.g. 2026-PUP-001 or ABC-1234"
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-mono font-bold uppercase outline-none focus:border-pup-700"
+                    className="w-full rounded-xl glass-field px-3 py-2.5 text-sm font-mono font-bold uppercase outline-none focus:border-pup-700"
                   />
                   <div className="pt-2">
                     <button
@@ -699,7 +699,7 @@ export default function BarcodePage() {
 
           {/* Visual Single ID Card Preview */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 shadow-sm flex flex-col items-center justify-center">
+            <div className="rounded-3xl border border-slate-900/10 bg-white/30 p-6 shadow-sm flex flex-col items-center justify-center">
               <div className="mb-3 flex items-center justify-between w-full max-w-md">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Exact ID Card Size (85.6mm × 54mm)
@@ -708,7 +708,7 @@ export default function BarcodePage() {
                   <button
                     onClick={downloadBarcodeOnlyAsPng}
                     title="Download barcode stripes only as PNG"
-                    className="flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+                    className="flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
                   >
                     <Barcode className="h-3 w-3" />
                     <span>Barcode Only</span>
@@ -735,10 +735,10 @@ export default function BarcodePage() {
               {/* ID Card with PUP Branding */}
               <div
                 id="single-id-printable"
-                className="w-full max-w-md rounded-2xl border-2 border-pup-800 bg-white p-5 shadow-xl text-center space-y-3"
+                className="w-full max-w-md rounded-2xl border-2 border-pup-800 glass-strong p-5  text-center space-y-3"
               >
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <div className="flex items-center justify-between border-b border-slate-900/10 pb-2.5">
                   <div className="flex items-center gap-2.5 text-left">
                     <img src="/logo200.svg" alt="PUP" className="h-9 w-9 object-contain" />
                     <div>
@@ -772,7 +772,7 @@ export default function BarcodePage() {
                 </div>
 
                 {/* Footer security badge */}
-                <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[9px] text-slate-400">
+                <div className="flex items-center justify-between border-t border-slate-900/[0.06] pt-2 text-[9px] text-slate-500">
                   <div className="flex items-center gap-1 text-slate-600 font-semibold">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                     <span>Official Gate Barrier Compatible</span>
@@ -792,10 +792,10 @@ export default function BarcodePage() {
 
       {/* Bulk A4 Bond Paper Modal & Print Layout */}
       {bulkModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/45 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl glass-strong p-6  flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-center justify-between border-b border-slate-900/10 pb-4">
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <FileSpreadsheet className="h-5 w-5 text-pup-800" />
@@ -807,14 +807,14 @@ export default function BarcodePage() {
               </div>
               <button
                 onClick={() => setBulkModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 transition"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70 transition"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Print action bar */}
-            <div className="flex items-center justify-between bg-slate-50 rounded-2xl p-3 my-4 border border-slate-200">
+            <div className="flex items-center justify-between bg-white/40 rounded-2xl p-3 my-4 border border-slate-900/10">
               <div className="text-xs text-slate-700 font-semibold">
                 Total Students: <span className="font-bold text-pup-800">{filteredStudents.length}</span> •
                 A4 Paper Sheets: <span className="font-bold text-pup-800">{bulkA4Pages.length} sheet(s)</span>
@@ -833,10 +833,10 @@ export default function BarcodePage() {
               {bulkA4Pages.map((pageStudents, pageIdx) => (
                 <div
                   key={pageIdx}
-                  className="a4-print-page bg-white border-2 border-slate-300 rounded-2xl p-6 shadow-sm mx-auto"
+                  className="a4-print-page glass-field border-2  rounded-2xl p-6 shadow-sm mx-auto"
                   style={{ maxWidth: '210mm' }}
                 >
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-4 text-[10px] text-slate-400 uppercase font-mono">
+                  <div className="flex items-center justify-between border-b border-slate-900/10 pb-2 mb-4 text-[10px] text-slate-500 uppercase font-mono">
                     <span>POLYTECHNIC UNIVERSITY OF THE PHILIPPINES - BATAAN BRANCH</span>
                     <span>A4 SHEET {pageIdx + 1} OF {bulkA4Pages.length}</span>
                   </div>
@@ -846,11 +846,11 @@ export default function BarcodePage() {
                     {pageStudents.map((st) => (
                       <div
                         key={st.id}
-                        className="rounded-xl border border-dashed border-slate-400 bg-white p-3.5 flex flex-col justify-between text-center space-y-2 relative"
+                        className="rounded-xl border border-dashed border-slate-900/25 bg-white/60 p-3.5 flex flex-col justify-between text-center space-y-2 relative"
                         style={{ height: '54mm', boxSizing: 'border-box' }}
                       >
                         {/* Header */}
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                        <div className="flex items-center justify-between border-b border-slate-900/10 pb-1.5">
                           <div className="flex items-center gap-2 text-left">
                             <img src="/logo200.svg" alt="PUP" className="h-6 w-6 object-contain" />
                             <div>
@@ -862,7 +862,7 @@ export default function BarcodePage() {
                               </div>
                             </div>
                           </div>
-                          <span className="rounded bg-emerald-50 px-1 py-0.5 text-[8px] font-bold text-emerald-800 border border-emerald-200">
+                          <span className="rounded bg-emerald-50/70 px-1 py-0.5 text-[8px] font-bold text-emerald-800 border border-emerald-200">
                             VALID
                           </span>
                         </div>
@@ -891,7 +891,7 @@ export default function BarcodePage() {
                         </div>
 
                         {/* Cut Line Hint */}
-                        <div className="flex items-center justify-between text-[8px] text-slate-400 border-t border-slate-100 pt-1">
+                        <div className="flex items-center justify-between text-[8px] text-slate-500 border-t border-slate-900/[0.06] pt-1">
                           <span>S.Y. 2026–2027</span>
                           <span className="font-mono text-[7px] text-slate-300">✂ CUT HERE</span>
                         </div>

@@ -101,8 +101,8 @@ function NavLinks({ onNavigate }: { onNavigate: () => void }) {
                       href={item.href}
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
-                        active ? 'bg-white text-pup-800 shadow-sm' : 'text-pup-100 hover:bg-white/10 hover:text-white'
+                      className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                        active ? 'bg-white/90 text-pup-800 shadow-lg shadow-black/15 ring-1 ring-white/60 backdrop-blur' : 'text-pup-100 hover:bg-white/12 hover:text-white'
                       }`}
                     >
                       <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-pup-700' : 'text-pup-200'}`} />
@@ -124,17 +124,17 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
 
   return (
     <>
-      {open && <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={onClose} aria-hidden />}
+      {open && <div className="fixed inset-0 z-40 bg-pup-950/40 backdrop-blur-sm lg:hidden" onClick={onClose} aria-hidden />}
 
       <aside
         aria-label="Main navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-pup-800 text-white shadow-xl transition-transform duration-200 lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
+        className={`glass-dark fixed inset-y-3 left-3 z-50 flex w-64 flex-col overflow-hidden rounded-3xl text-white transition-transform duration-200 lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-[120%]'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex h-16 items-center justify-between border-b border-white/15 px-4">
           <Link href="/dashboard" className="flex items-center gap-2.5" onClick={onClose}>
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white p-1">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/90 p-1 shadow-lg shadow-black/20 ring-1 ring-white/50">
               <img src="/logo200.svg" alt="" className="h-7 w-7 object-contain" />
             </span>
             <span>
@@ -153,8 +153,8 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           </React.Suspense>
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-black/20 p-2.5">
+        <div className="border-t border-white/15 p-3">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/15 bg-white/10 p-2.5 backdrop-blur-md">
             <div className="min-w-0">
               <div className="truncate text-xs font-semibold">{user?.fullName || '…'}</div>
               <div className="truncate text-[11px] text-amber-300">{user ? ROLE_LABELS[user.role] : ''}</div>

@@ -112,20 +112,20 @@ export default function ManualOpenModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/45 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-2xl glass-strong p-6 ">
+        <div className="flex items-center justify-between border-b border-slate-900/[0.06] pb-3">
           <div className="flex items-center gap-2 text-slate-900">
             <SquareActivity className="h-5 w-5 text-pup-700" />
             <h3 className="text-base font-black">Manual Barrier Override</h3>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+          <button onClick={onClose} className="rounded-lg p-1 text-slate-500 hover:bg-white/70">
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-start gap-2">
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-800 flex items-start gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
             <span>
               All manual gate overrides are permanently logged and dispatched to the Cloud Controller(Plus) relay.
@@ -139,7 +139,7 @@ export default function ManualOpenModal({
             <select
               value={gateId}
               onChange={(e) => setGateId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-pup-700"
+              className="w-full rounded-xl   glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
             >
               {gates.length > 0 ? (
                 gates.map((g) => (
@@ -166,8 +166,8 @@ export default function ManualOpenModal({
                 onClick={() => setAction('open')}
                 className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                   action === 'open'
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-emerald-600 bg-emerald-50/70 text-emerald-900'
+                    : 'border-slate-900/10 bg-white/60 text-slate-600 hover:bg-white/60'
                 }`}
               >
                 Open (1s Pulse)
@@ -177,8 +177,8 @@ export default function ManualOpenModal({
                 onClick={() => setAction('hold_open')}
                 className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                   action === 'hold_open'
-                    ? 'border-amber-600 bg-amber-50 text-amber-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-amber-600 bg-amber-50/70 text-amber-900'
+                    : 'border-slate-900/10 bg-white/60 text-slate-600 hover:bg-white/60'
                 }`}
               >
                 Hold Open
@@ -188,8 +188,8 @@ export default function ManualOpenModal({
                 onClick={() => setAction('close')}
                 className={`rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
                   action === 'close'
-                    ? 'border-rose-600 bg-rose-50 text-rose-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-rose-600 bg-rose-50/70 text-rose-900'
+                    : 'border-slate-900/10 bg-white/60 text-slate-600 hover:bg-white/60'
                 }`}
               >
                 Close Barrier
@@ -207,7 +207,7 @@ export default function ManualOpenModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g., Authorized visitor vehicle, emergency access, card reader maintenance..."
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:border-pup-700 placeholder:text-slate-400"
+              className="w-full rounded-xl glass-field p-3 text-sm outline-none focus:border-pup-700 placeholder:text-slate-400"
             />
           </div>
 
@@ -215,7 +215,7 @@ export default function ManualOpenModal({
             <div
               className={`rounded-xl p-3 text-xs font-semibold flex items-center gap-2 ${
                 result.success
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  ? 'bg-emerald-50/70 text-emerald-800 border border-emerald-200'
                   : 'bg-red-50 text-red-800 border border-red-200'
               }`}
             >
@@ -233,7 +233,7 @@ export default function ManualOpenModal({
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+              className="flex-1 rounded-xl glass-field px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-white/60 transition"
             >
               Cancel
             </button>
