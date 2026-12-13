@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('rounded-2xl border border-slate-200 bg-white shadow-sm', className)} {...rest}>
+    <div className={cn('glass rounded-2xl', className)} {...rest}>
       {children}
     </div>
   );
@@ -13,7 +13,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function CardHeader({ title, description, actions }: { title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-900/[0.07] px-5 py-4">
       <div className="min-w-0">
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
@@ -25,10 +25,10 @@ export function CardHeader({ title, description, actions }: { title: React.React
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-pup-700 text-white hover:bg-pup-800 shadow-sm',
-  secondary: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm',
-  ghost: 'text-slate-600 hover:bg-slate-100',
+  primary: 'bg-gradient-to-b from-pup-600 to-pup-800 text-white shadow-md shadow-pup-900/25 ring-1 ring-inset ring-white/25 hover:brightness-110',
+  secondary: 'glass-field text-slate-700 hover:text-slate-900',
+  danger: 'bg-gradient-to-b from-rose-500 to-rose-700 text-white shadow-md shadow-rose-900/25 ring-1 ring-inset ring-white/25 hover:brightness-110',
+  ghost: 'text-slate-600 hover:bg-white/60',
 };
 
 export function Button({
@@ -43,7 +43,7 @@ export function Button({
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50',
         size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm',
         VARIANTS[variant],
         className
@@ -59,12 +59,12 @@ export function Button({
 }
 
 const BADGE: Record<string, string> = {
-  green: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  red: 'bg-rose-50 text-rose-800 ring-rose-200',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-200',
-  slate: 'bg-slate-100 text-slate-700 ring-slate-200',
-  brand: 'bg-pup-50 text-pup-800 ring-pup-200',
-  blue: 'bg-sky-50 text-sky-800 ring-sky-200',
+  green: 'bg-emerald-400/15 text-emerald-800 ring-emerald-500/25 backdrop-blur-sm',
+  red: 'bg-rose-400/15 text-rose-800 ring-rose-500/25 backdrop-blur-sm',
+  amber: 'bg-amber-400/20 text-amber-900 ring-amber-500/25 backdrop-blur-sm',
+  slate: 'bg-white/55 text-slate-700 ring-slate-900/10 backdrop-blur-sm',
+  brand: 'bg-pup-500/10 text-pup-800 ring-pup-500/25 backdrop-blur-sm',
+  blue: 'bg-sky-400/15 text-sky-800 ring-sky-500/25 backdrop-blur-sm',
 };
 
 export function Badge({ tone = 'slate', children, className }: { tone?: keyof typeof BADGE; children: React.ReactNode; className?: string }) {
@@ -99,7 +99,7 @@ export function Field({ label, htmlFor, hint, error, children }: { label: string
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-pup-600 focus:ring-2 focus:ring-pup-100 disabled:bg-slate-50 disabled:text-slate-500';
+  'glass-field w-full rounded-xl px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:ring-4 focus:ring-pup-500/15';
 
 export function Toggle({ id, checked, onChange, label, description, disabled }: { id: string; checked: boolean; onChange: (v: boolean) => void; label: string; description?: string; disabled?: boolean }) {
   return (
@@ -119,10 +119,10 @@ export function Toggle({ id, checked, onChange, label, description, disabled }: 
         onClick={() => onChange(!checked)}
         className={cn(
           'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-500 disabled:opacity-50',
-          checked ? 'bg-emerald-600' : 'bg-slate-300'
+          checked ? 'bg-emerald-500/90 shadow-inner shadow-emerald-900/20' : 'bg-slate-900/15 shadow-inner'
         )}
       >
-        <span className={cn('inline-block h-5 w-5 transform rounded-full bg-white shadow transition', checked ? 'translate-x-5' : 'translate-x-0.5')} />
+        <span className={cn('inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-1 ring-black/5 transition', checked ? 'translate-x-5' : 'translate-x-0.5')} />
       </button>
     </div>
   );

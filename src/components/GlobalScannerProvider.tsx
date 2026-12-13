@@ -1065,7 +1065,7 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
 
       {!isLoginPage && popupVisible && ev && (
         <div className="fixed bottom-4 right-4 z-[60] w-[calc(100%-2rem)] max-w-sm" role="alert" aria-live="assertive">
-          <div className={`rounded-2xl border-l-4 border bg-white p-4 shadow-2xl ${tone}`}>
+          <div className={`rounded-2xl glass-strong border-l-4 p-4 ${tone}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 {ev.response.allowed ? (
@@ -1092,13 +1092,13 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
                   </div>
                 </div>
               </div>
-              <button onClick={dismissPopup} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Dismiss">
+              <button onClick={dismissPopup} className="rounded-lg p-1 text-slate-500 hover:bg-white/70" aria-label="Dismiss">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {ev.response.student ? (
-              <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-2.5">
+              <div className="mt-3 rounded-xl border border-slate-900/[0.06] bg-white/40 p-2.5">
                 <div className="text-sm font-semibold text-slate-900">{ev.response.student.fullName}</div>
                 <div className="font-mono text-[11px] text-slate-600">
                   {ev.response.student.studentNumber}
@@ -1126,7 +1126,7 @@ export function GlobalScannerProvider({ children }: { children: React.ReactNode 
                   {ev.hardwareRelayMsg}
                 </span>
               ) : (
-                <span className="text-slate-400">{ev.clientStatus ? 'Not sent to server' : 'Logged to database'}</span>
+                <span className="text-slate-500">{ev.clientStatus ? 'Not sent to server' : 'Logged to database'}</span>
               )}
               {pathname !== '/live' && scannerAllowed && (
                 <Link href="/live" className="inline-flex items-center gap-0.5 text-pup-700 hover:underline">

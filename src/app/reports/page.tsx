@@ -101,12 +101,12 @@ Estimated Present on Campus: ${stats.insideCount}`;
     >
       <div className="space-y-5">
         {/* Top Controls */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex rounded-xl bg-slate-100 p-1">
+        <div className="flex flex-col gap-3 rounded-2xl   glass p-4  sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex rounded-xl bg-white/50 p-1">
             <button
               onClick={() => setPeriod('daily')}
               className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
-                period === 'daily' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                period === 'daily' ? 'bg-white/60 text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               Today
@@ -114,7 +114,7 @@ Estimated Present on Campus: ${stats.insideCount}`;
             <button
               onClick={() => setPeriod('weekly')}
               className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
-                period === 'weekly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                period === 'weekly' ? 'bg-white/60 text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               This Week
@@ -122,7 +122,7 @@ Estimated Present on Campus: ${stats.insideCount}`;
             <button
               onClick={() => setPeriod('monthly')}
               className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
-                period === 'monthly' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                period === 'monthly' ? 'bg-white/60 text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               This Month
@@ -133,7 +133,7 @@ Estimated Present on Campus: ${stats.insideCount}`;
             <button
               onClick={loadStats}
               title="Refresh Analytics"
-              className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50"
+              className="rounded-xl glass-field p-2.5 text-slate-600 hover:bg-white/60"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -149,36 +149,36 @@ Estimated Present on Campus: ${stats.insideCount}`;
 
         {/* Stats Row */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl   glass p-4 ">
             <div className="text-xs font-bold uppercase text-slate-500">Total Scans</div>
             <div className="mt-2 text-2xl font-black text-slate-900">{stats.totalScans}</div>
             <div className="text-[11px] text-emerald-600 font-medium">{stats.approvalRate}% Approval rate</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl   glass p-4 ">
             <div className="text-xs font-bold uppercase text-emerald-700">Inbound Entries</div>
             <div className="mt-2 text-2xl font-black text-emerald-950">{stats.entriesToday}</div>
-            <div className="text-[11px] text-slate-400">Main Entrance Barrier</div>
+            <div className="text-[11px] text-slate-500">Main Entrance Barrier</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl   glass p-4 ">
             <div className="text-xs font-bold uppercase text-rose-700">Outbound Exits</div>
             <div className="mt-2 text-2xl font-black text-rose-950">{stats.exitsToday}</div>
-            <div className="text-[11px] text-slate-400">Main Exit Barrier</div>
+            <div className="text-[11px] text-slate-500">Main Exit Barrier</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="rounded-2xl   glass p-4 ">
             <div className="text-xs font-bold uppercase text-amber-700">Peak Traffic Hour</div>
             <div className="mt-2 text-2xl font-black text-slate-900">{peakHour.label}</div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-500">
               {peakHour.total > 0 ? `${peakHour.total} scans / hour` : 'No scans recorded'}
             </div>
           </div>
         </div>
 
         {/* Chart */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl   glass p-5 ">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-bold text-slate-900">Gate Pass Distribution by Hour</h3>
             {stats.totalScans === 0 && (
-              <span className="text-xs font-semibold text-slate-400">
+              <span className="text-xs font-semibold text-slate-500">
                 (No scan logs in database for this period)
               </span>
             )}

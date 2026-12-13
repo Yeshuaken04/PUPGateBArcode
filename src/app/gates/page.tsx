@@ -238,8 +238,8 @@ export default function GatesPage() {
           <div
             className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold shadow-sm ${
               actionToast.type === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : 'border-rose-200 bg-rose-50 text-rose-900'
+                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                : 'border-rose-200 bg-rose-50/70 text-rose-900'
             }`}
           >
             {actionToast.type === 'ok' ? (
@@ -252,7 +252,7 @@ export default function GatesPage() {
         )}
 
         {/* Top Hardware Connection Summary Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl   glass p-4 ">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2.5">
               <div
@@ -286,7 +286,7 @@ export default function GatesPage() {
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold ${
                 bridgeStatus?.ok
                   ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-slate-100 text-slate-600'
+                  : 'bg-white/50 text-slate-600'
               }`}
             >
               <span
@@ -299,7 +299,7 @@ export default function GatesPage() {
             <button
               onClick={loadAllStatus}
               title="Refresh hardware telemetry"
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              className="rounded-xl border border-slate-900/10 p-2 text-slate-600 hover:bg-white/60 transition cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -329,13 +329,13 @@ export default function GatesPage() {
             return (
               <div
                 key={g.id}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
+                className="rounded-2xl   glass p-6  space-y-4"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div
                       className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                        isExit ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-800'
+                        isExit ? 'bg-rose-50/70 text-rose-800' : 'bg-emerald-50/70 text-emerald-800'
                       }`}
                     >
                       <SquareActivity className="h-6 w-6" />
@@ -355,7 +355,7 @@ export default function GatesPage() {
                 </div>
 
                 {/* Hardware Telemetry Summary */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 space-y-2 text-xs">
+                <div className="rounded-xl border border-slate-900/[0.06] bg-white/40 p-4 space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Terminal / Pinout:</span>
                     <span className="font-semibold text-slate-800">
@@ -382,24 +382,24 @@ export default function GatesPage() {
                   </div>
 
                   {/* Live Bitmask Telemetry Badges */}
-                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/70">
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-900/10">
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        isDoorOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
+                        isDoorOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-900/10 text-slate-700'
                       }`}
                     >
                       Barrier: {isDoorOpen ? 'OPEN' : 'CLOSED'}
                     </span>
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        isLocked ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'
+                        isLocked ? 'bg-rose-100 text-rose-800' : 'bg-slate-900/10 text-slate-700'
                       }`}
                     >
                       Lock: {isLocked ? 'LOCKED' : 'NORMAL'}
                     </span>
                     <span
                       className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                        sensorActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+                        sensorActive ? 'bg-amber-100 text-amber-800' : 'bg-slate-900/10 text-slate-700'
                       }`}
                     >
                       Loop Sensor ({isExit ? 'Msg B' : 'Msg A'}): {sensorActive ? 'DETECTED' : 'IDLE'}
@@ -426,7 +426,7 @@ export default function GatesPage() {
                     onClick={() =>
                       dispatchCommand(g.gate_code, relayIdx, 'hold_open', `Hold Open ${g.gate_code}`)
                     }
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2 text-[11px] font-bold text-amber-900 hover:bg-amber-100 transition disabled:opacity-50 cursor-pointer"
                   >
                     <Radio className="h-3.5 w-3.5" />
                     <span>Hold Open</span>
@@ -437,7 +437,7 @@ export default function GatesPage() {
                     onClick={() =>
                       dispatchCommand(g.gate_code, relayIdx, 'close', `Close Barrier ${g.gate_code}`)
                     }
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 rounded-xl   glass-field px-3 py-2 text-[11px] font-bold text-slate-700  transition disabled:opacity-50 cursor-pointer"
                   >
                     <DoorClosed className="h-3.5 w-3.5" />
                     <span>Close</span>
@@ -453,7 +453,7 @@ export default function GatesPage() {
                         `${isLocked ? 'Unlock' : 'Lock'} ${g.gate_code}`
                       )
                     }
-                    className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition disabled:opacity-50 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition disabled:opacity-50 cursor-pointer"
                   >
                     {isLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
                     <span>{isLocked ? 'Unlock' : 'Lock'}</span>
@@ -479,15 +479,15 @@ export default function GatesPage() {
         </div>
 
         {/* Cloud Controller(Plus) B Console Tabs */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="rounded-2xl   glass p-5  space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/[0.06] pb-3">
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setActiveTab('telemetry')}
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   activeTab === 'telemetry'
                     ? 'bg-pup-700 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'bg-white/50 text-slate-600 hover:bg-slate-900/10'
                 }`}
               >
                 <Terminal className="h-4 w-4" />
@@ -498,7 +498,7 @@ export default function GatesPage() {
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   activeTab === 'wiring'
                     ? 'bg-pup-700 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'bg-white/50 text-slate-600 hover:bg-slate-900/10'
                 }`}
               >
                 <Cable className="h-4 w-4" />
@@ -509,7 +509,7 @@ export default function GatesPage() {
                 className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
                   activeTab === 'config'
                     ? 'bg-pup-700 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    : 'bg-white/50 text-slate-600 hover:bg-slate-900/10'
                 }`}
               >
                 <Cpu className="h-4 w-4" />
@@ -522,7 +522,7 @@ export default function GatesPage() {
             <div className="space-y-5">
               {/* Local LAN Bridge Endpoint + Peripheral Controls */}
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="rounded-xl border border-slate-900/10 bg-white/40 p-4 space-y-3">
                   <div className="text-xs font-bold uppercase text-slate-700">
                     Local Guardhouse Bridge URL (Instant TCP/HTTP Relay)
                   </div>
@@ -532,7 +532,7 @@ export default function GatesPage() {
                       value={bridgeUrl}
                       onChange={(e) => saveBridgeUrl(e.target.value)}
                       placeholder="http://127.0.0.1:8085"
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-pup-700"
+                      className="flex-1 rounded-xl   glass-field px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-pup-700"
                     />
                     <button
                       type="button"
@@ -546,7 +546,7 @@ export default function GatesPage() {
                     <button
                       type="button"
                       onClick={() => dispatchCommand('GATE-01', 0, 'sync_time', 'Sync Controller Clock')}
-                      className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      className="flex items-center gap-1 rounded-lg   glass-field px-2.5 py-1.5 text-[11px] font-bold text-slate-700 "
                     >
                       <Clock className="h-3.5 w-3.5 text-pup-700" />
                       <span>Sync Clock (0x07)</span>
@@ -554,7 +554,7 @@ export default function GatesPage() {
                     <button
                       type="button"
                       onClick={() => dispatchCommand('GATE-01', 2, 'alarm_on', 'Test Alarm Relay')}
-                      className="flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+                      className="flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
                     >
                       <BellRing className="h-3.5 w-3.5" />
                       <span>Trigger Alarm (0x18)</span>
@@ -562,14 +562,14 @@ export default function GatesPage() {
                     <button
                       type="button"
                       onClick={() => dispatchCommand('GATE-01', 2, 'alarm_off', 'Silence Alarm Relay')}
-                      className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      className="flex items-center gap-1 rounded-lg   glass-field px-2.5 py-1.5 text-[11px] font-bold text-slate-700 "
                     >
                       <span>Silence Alarm</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => dispatchCommand('GATE-01', 0, 'restart', 'Remote Restart Controller')}
-                      className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
+                      className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-[11px] font-bold text-rose-800 hover:bg-rose-100"
                     >
                       <Power className="h-3.5 w-3.5" />
                       <span>Restart Board (0x05)</span>
@@ -578,7 +578,7 @@ export default function GatesPage() {
                 </div>
 
                 {/* RS-485 Voice & LCD Broadcast Test */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="rounded-xl border border-slate-900/10 bg-white/40 p-4 space-y-3">
                   <div className="text-xs font-bold uppercase text-slate-700 flex items-center gap-1.5">
                     <Volume2 className="h-4 w-4 text-pup-700" />
                     <span>RS-485 Voice & LCD Display Test (Max 40 chars)</span>
@@ -590,7 +590,7 @@ export default function GatesPage() {
                       value={voiceMessage}
                       onChange={(e) => setVoiceMessage(e.target.value)}
                       placeholder="Voice / LCD prompt..."
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-pup-700"
+                      className="flex-1 rounded-xl   glass-field px-3 py-2 text-xs font-semibold outline-none focus:border-pup-700"
                     />
                     <button
                       type="button"
@@ -612,11 +612,11 @@ export default function GatesPage() {
 
               {/* Command Queue & Packet Capture Diagnostics */}
               <div className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 text-xs font-bold uppercase text-slate-700">
+                <div className="rounded-xl border border-slate-900/10 overflow-hidden">
+                  <div className="bg-white/40 px-4 py-2.5 border-b border-slate-900/10 text-xs font-bold uppercase text-slate-700">
                     Recent Hardware Commands Queue
                   </div>
-                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-900/[0.06] text-xs">
                     {recentCommands.length > 0 ? (
                       recentCommands.map((c) => (
                         <div key={c.id} className="px-4 py-2.5 flex items-center justify-between gap-2">
@@ -642,18 +642,18 @@ export default function GatesPage() {
                         </div>
                       ))
                     ) : (
-                      <div className="p-6 text-center text-slate-400">
+                      <div className="p-6 text-center text-slate-500">
                         No hardware commands queued yet. Trigger a scan or manual barrier open to view live dispatch logs.
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 overflow-hidden">
-                  <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 text-xs font-bold uppercase text-slate-700">
+                <div className="rounded-xl border border-slate-900/10 overflow-hidden">
+                  <div className="bg-white/40 px-4 py-2.5 border-b border-slate-900/10 text-xs font-bold uppercase text-slate-700">
                     Live Controller Packet Capture Trace
                   </div>
-                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs font-mono">
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-900/[0.06] text-xs font-mono">
                     {packetTraces.length > 0 ? (
                       packetTraces.map((p) => (
                         <div key={p.id} className="px-4 py-2.5 space-y-1">
@@ -665,7 +665,7 @@ export default function GatesPage() {
                             >
                               [{p.direction.toUpperCase()} • {p.protocol.toUpperCase()}] {p.summary}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[10px] text-slate-500">
                               {new Date(p.timestamp).toLocaleTimeString()}
                             </span>
                           </div>
@@ -675,7 +675,7 @@ export default function GatesPage() {
                         </div>
                       ))
                     ) : (
-                      <div className="p-6 text-center text-slate-400 font-sans">
+                      <div className="p-6 text-center text-slate-500 font-sans">
                         Waiting for incoming HTTP or TCP controller packets (`GetStatus` / `SearchCardAcs`).
                       </div>
                     )}
@@ -686,18 +686,18 @@ export default function GatesPage() {
           )}
 
           {activeTab === 'wiring' && (
-            <div className="overflow-hidden rounded-xl border border-slate-200">
+            <div className="overflow-hidden rounded-xl border border-slate-900/10">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 font-bold uppercase text-slate-600 border-b border-slate-200">
+                <thead className="bg-white/40 font-bold uppercase text-slate-600 border-b border-slate-900/10">
                   <tr>
                     <th className="p-3">Category</th>
                     <th className="p-3">Cloud Controller(Plus) Terminal</th>
                     <th className="p-3">PUP Barrier Function</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-900/[0.06]">
                   {HARDWARE_PINOUT.map((row) => (
-                    <tr key={row.terminal} className="hover:bg-slate-50">
+                    <tr key={row.terminal} className="hover:bg-white/60">
                       <td className="p-3 font-bold text-pup-800">{row.category}</td>
                       <td className="p-3 font-mono font-bold text-slate-900">{row.terminal}</td>
                       <td className="p-3 text-slate-600">{row.function}</td>
@@ -710,7 +710,7 @@ export default function GatesPage() {
 
           {activeTab === 'config' && (
             <div className="space-y-4 text-xs text-slate-700">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-1">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-1">
                 <div className="font-bold text-amber-950">
                   Important Network Rule from Integration Guide:
                 </div>
@@ -726,7 +726,7 @@ export default function GatesPage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <div className="rounded-xl border border-slate-900/10 bg-white/40 p-4 space-y-2.5">
                   <div className="font-bold text-slate-900 uppercase">
                     Option A: Controller Web Panel (`admin` / `888888`) — TCP Mode (Recommended)
                   </div>
@@ -746,12 +746,12 @@ export default function GatesPage() {
                   </ul>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <div className="rounded-xl border border-slate-900/10 bg-white/40 p-4 space-y-2.5">
                   <div className="font-bold text-slate-900 uppercase">
                     Option B: Controller Web Panel — LAN HTTP Mode (Port 8080 or 3000)
                   </div>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono">
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white/60 border border-slate-900/10 px-3 py-2 font-mono">
                       <span className="truncate">Heartbeat URL: /data/Acs.aspx?method=GetStatus&amp;</span>
                       <button
                         type="button"
@@ -761,7 +761,7 @@ export default function GatesPage() {
                         {copiedKey === 'hb' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                       </button>
                     </div>
-                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white border border-slate-200 px-3 py-2 font-mono">
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-white/60 border border-slate-900/10 px-3 py-2 font-mono">
                       <span className="truncate">Scan URL: /data/Acs.aspx?method=SearchCardAcs&amp;</span>
                       <button
                         type="button"

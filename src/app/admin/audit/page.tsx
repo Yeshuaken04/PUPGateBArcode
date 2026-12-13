@@ -94,13 +94,13 @@ export default function AuditPage() {
             }
           />
           {error ? (
-            <div role="alert" className="m-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</div>
+            <div role="alert" className="m-5 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">{error}</div>
           ) : rows.length === 0 && !loading ? (
             <EmptyState icon={<ScrollText className="h-8 w-8" />} title="No audit entries" message="Administrative actions will appear here." />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-5 py-2.5">When</th>
                     <th scope="col" className="px-3 py-2.5">Actor</th>
@@ -110,7 +110,7 @@ export default function AuditPage() {
                     <th scope="col" className="px-5 py-2.5">IP</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-900/[0.06]">
                   {rows.map((r) => (
                     <tr key={r.id} className="align-top">
                       <td className="whitespace-nowrap px-5 py-2.5 text-xs text-slate-600">{formatDateTime(r.created_at)}</td>
@@ -131,7 +131,7 @@ export default function AuditPage() {
             </div>
           )}
           {!error && total > PAGE && (
-            <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-600">
+            <div className="flex items-center justify-between border-t border-slate-900/[0.06] px-5 py-3 text-xs text-slate-600">
               <span>{offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</Button>
@@ -146,7 +146,7 @@ export default function AuditPage() {
           {gateActions.length === 0 ? (
             <EmptyState title="No manual gate actions" />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-900/[0.06]">
               {gateActions.map((g) => (
                 <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-xs">
                   <span className="flex items-center gap-2">

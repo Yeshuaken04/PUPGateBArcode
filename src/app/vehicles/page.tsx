@@ -107,28 +107,28 @@ export default function VehiclesPage() {
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div className="rounded-2xl   glass p-3.5 ">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
               <span>Total Passes</span>
               <Car className="h-4 w-4 text-pup-700" />
             </div>
             <div className="mt-1 text-2xl font-black text-slate-900">{vehicles.length}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div className="rounded-2xl   glass p-3.5 ">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
               <span>Motorcycles</span>
               <Bike className="h-4 w-4 text-sky-600" />
             </div>
             <div className="mt-1 text-2xl font-black text-sky-900">{motorcycleCount}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div className="rounded-2xl   glass p-3.5 ">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
               <span>Cars & Vans</span>
               <Car className="h-4 w-4 text-amber-600" />
             </div>
             <div className="mt-1 text-2xl font-black text-amber-900">{carCount}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div className="rounded-2xl   glass p-3.5 ">
             <div className="flex items-center justify-between text-xs font-bold text-slate-500 uppercase">
               <span>Active Status</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
@@ -138,15 +138,15 @@ export default function VehiclesPage() {
         </div>
 
         {/* Top Controls */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl   glass p-4  sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by license plate (e.g. ABC-1234) or owner name..."
-              className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-pup-700"
+              className="w-full rounded-xl glass-field py-2.5 pl-10 pr-4 text-sm outline-none focus:border-pup-700"
             />
           </div>
 
@@ -154,7 +154,7 @@ export default function VehiclesPage() {
             <button
               onClick={loadData}
               title="Refresh list"
-              className="flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              className="flex items-center gap-1.5 rounded-xl glass-field px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-white/60 transition cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -163,10 +163,10 @@ export default function VehiclesPage() {
         </div>
 
         {/* Vehicles Table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl   glass ">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+              <thead className="bg-white/40 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-900/[0.06]">
                 <tr>
                   <th className="px-4 py-3">License Plate</th>
                   <th className="px-4 py-3">Owner</th>
@@ -179,12 +179,12 @@ export default function VehiclesPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {filteredVehicles.length > 0 ? (
                   filteredVehicles.map((v) => (
-                    <tr key={v.id} className="hover:bg-slate-50/70 transition">
+                    <tr key={v.id} className="hover:bg-white/50 transition">
                       <td className="whitespace-nowrap px-4 py-3">
-                        <span className="inline-block rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-slate-900 shadow-sm">
+                        <span className="inline-block rounded-md border border-slate-900/15 bg-white/50 px-2.5 py-1 font-mono text-xs font-black tracking-wider text-slate-900 shadow-sm">
                           {v.plate_number}
                         </span>
                       </td>
@@ -220,14 +220,14 @@ export default function VehiclesPage() {
                           <Link
                             href={`/students?search=${encodeURIComponent(v.plate_number)}`}
                             title="Manage Profile in Student Directory"
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-pup-700 transition"
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70 hover:text-pup-700 transition"
                           >
                             <ExternalLink className="h-4 w-4" />
                           </Link>
                           {can('manageVehicles') && <button
                             onClick={() => handleDeleteVehicle(v)}
                             title="Revoke Vehicle Pass"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50/70 hover:text-rose-600 transition cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>}
@@ -237,7 +237,7 @@ export default function VehiclesPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="py-10 text-center text-xs text-slate-400">
+                    <td colSpan={9} className="py-10 text-center text-xs text-slate-500">
                       No registered vehicles match your search.
                     </td>
                   </tr>

@@ -209,9 +209,9 @@ export default function DashboardPage() {
     >
       <div className="space-y-5">
         {loadError && (
-          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
             <span>Live data could not be refreshed: {loadError}. Showing the last loaded values.</span>
-            <button onClick={() => fetchDashboardData()} className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold hover:bg-amber-100">
+            <button onClick={() => fetchDashboardData()} className="shrink-0 rounded-lg border border-amber-300 bg-white/60 px-3 py-1 text-xs font-semibold hover:bg-amber-100">
               Retry
             </button>
           </div>
@@ -249,7 +249,7 @@ export default function DashboardPage() {
             <button
               onClick={fetchDashboardData}
               disabled={loading}
-              className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition cursor-pointer disabled:opacity-60"
+              className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white/60 px-2.5 py-1 text-[11px] font-bold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh Now</span>
@@ -345,7 +345,7 @@ export default function DashboardPage() {
         {/* Middle Section: Traffic Trends & Status */}
         <div className="grid gap-5 lg:grid-cols-3">
           {/* Activity Chart */}
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="lg:col-span-2 rounded-2xl   glass p-5 ">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Campus Inflow & Outflow Traffic</h3>
@@ -402,7 +402,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Right Column: Gate Hardware Health */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+            <div className="rounded-2xl   glass p-5  space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Gate Hardware Health</h3>
@@ -410,7 +410,7 @@ export default function DashboardPage() {
                 </div>
                 <button
                   onClick={fetchDashboardData}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70 hover:text-slate-700"
                   title="Refresh Status"
                 >
                   <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -438,7 +438,7 @@ export default function DashboardPage() {
                 ].map((g) => (
                   <div
                     key={g.code}
-                    className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 space-y-2"
+                    className="rounded-xl border border-slate-900/[0.06] bg-white/30 p-3.5 space-y-2"
                   >
                     <div className="flex items-center justify-between">
                       <div>
@@ -452,7 +452,7 @@ export default function DashboardPage() {
                         {g.status}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-200/60 pt-2">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-900/10 pt-2">
                       <span>Device: {g.controller}</span>
                       <span>Relay: Ready</span>
                     </div>
@@ -460,7 +460,7 @@ export default function DashboardPage() {
                 ))}
               </div>
 
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-800">
                 <div className="font-bold">Offline SQLite Fallback Enabled</div>
                 <div className="text-[11px] mt-0.5 text-emerald-700">
                   Gate barriers open autonomously even when campus internet is disrupted.
@@ -470,18 +470,18 @@ export default function DashboardPage() {
         </div>
 
         {/* Bottom Section: Separated Recent Entries and Recent Exits */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-2xl   glass p-5 ">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <h3 className="text-sm font-bold text-slate-900">Recent Gate Access Logs</h3>
               {/* Tab Selector */}
-              <div className="flex rounded-xl bg-slate-100 p-1">
+              <div className="flex rounded-xl bg-white/50 p-1">
                 <button
                   type="button"
                   onClick={() => setRecentTab('entry')}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     recentTab === 'entry'
-                      ? 'bg-white text-emerald-800 shadow-sm'
+                      ? 'bg-white/60 text-emerald-800 shadow-sm'
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
@@ -493,7 +493,7 @@ export default function DashboardPage() {
                   onClick={() => setRecentTab('exit')}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     recentTab === 'exit'
-                      ? 'bg-white text-rose-800 shadow-sm'
+                      ? 'bg-white/60 text-rose-800 shadow-sm'
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
@@ -508,7 +508,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={handleClearAllLogs}
-                  className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 hover:text-rose-800 transition"
+                  className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 hover:text-rose-800 transition"
                 >
                   <Trash2 className="h-3.5 w-3.5 text-rose-600" />
                   <span>Clear All Logs</span>
@@ -526,7 +526,7 @@ export default function DashboardPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+              <thead className="bg-white/40 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Time</th>
                   <th className="px-4 py-3">Student / Person</th>
@@ -540,11 +540,11 @@ export default function DashboardPage() {
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {activeRecentLogs.length > 0 ? (
                   activeRecentLogs.map((log) => {
                     return (
-                      <tr key={log.id} className="hover:bg-slate-50/60 transition">
+                      <tr key={log.id} className="hover:bg-white/50 transition">
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-500">
                           {formatTimeOnly(log.scanned_at)}
                         </td>
@@ -579,11 +579,11 @@ export default function DashboardPage() {
                               {log.vehicle.plate_number}
                             </span>
                           ) : (
-                            <span className="text-xs text-slate-400 italic">Turnstile Walk-in</span>
+                            <span className="text-xs text-slate-500 italic">Turnstile Walk-in</span>
                           )}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 uppercase">
+                          <span className="rounded bg-white/50 px-2 py-0.5 uppercase">
                             {log.credential_type}: {log.credential_value || '—'}
                           </span>
                         </td>
@@ -607,7 +607,7 @@ export default function DashboardPage() {
                               type="button"
                               onClick={() => handleDeleteLog(log.id)}
                               disabled={deletingId === log.id}
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 hover:text-rose-800 transition disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 hover:text-rose-800 transition disabled:opacity-50"
                               title="Delete this scan record"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -620,15 +620,15 @@ export default function DashboardPage() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={can('deleteLogs') ? 8 : 7} className="py-12 text-center text-xs text-slate-400">
+                    <td colSpan={can('deleteLogs') ? 8 : 7} className="py-12 text-center text-xs text-slate-500">
                       <div className="flex flex-col items-center justify-center gap-2">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/50 text-slate-500">
                           <Camera className="h-5 w-5" />
                         </div>
                         <div className="font-semibold text-slate-600">
                           No recorded {recentTab === 'entry' ? 'entry' : 'exit'} scans or barcode taps today.
                         </div>
-                        <p className="text-[11px] text-slate-400 max-w-sm">
+                        <p className="text-[11px] text-slate-500 max-w-sm">
                           Scan via Live Camera Scanner or upload student masterlist to record gate activity.
                         </p>
                       </div>

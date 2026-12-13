@@ -393,16 +393,16 @@ export default function StudentsPage() {
     >
       <div className="space-y-4">
         {/* Controls & Quick Actions */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl   glass p-4  sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={currentUserRole === 'guard' ? 'Search by Pass ID, name, or office...' : 'Search by ID, name, course, or RFID...'}
-                className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-pup-700 focus:ring-1 focus:ring-pup-700"
+                className="w-full rounded-xl glass-field py-2.5 pl-10 pr-4 text-sm outline-none focus:border-pup-700 focus:ring-1 focus:ring-pup-700"
               />
             </div>
 
@@ -410,7 +410,7 @@ export default function StudentsPage() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50"
+              className="rounded-xl glass-field px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-white/60"
             >
               <option value="all">All Roles</option>
               <option value="student">Students Only</option>
@@ -422,7 +422,7 @@ export default function StudentsPage() {
             <select
               value={vehicleFilter}
               onChange={(e) => setVehicleFilter(e.target.value as any)}
-              className="rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50"
+              className="rounded-xl glass-field px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-white/60"
             >
               <option value="all">All Vehicles</option>
               <option value="with_vehicle">With Vehicle Pass</option>
@@ -433,7 +433,7 @@ export default function StudentsPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-slate-50"
+              className="rounded-xl glass-field px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none hover:bg-white/60"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
@@ -446,7 +446,7 @@ export default function StudentsPage() {
             <button
               onClick={loadStudents}
               title="Refresh list"
-              className="rounded-xl border border-slate-300 p-2.5 text-slate-600 hover:bg-slate-50"
+              className="rounded-xl glass-field p-2.5 text-slate-600 hover:bg-white/60"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -455,7 +455,7 @@ export default function StudentsPage() {
             {can('manageStudents') && (
               <button
                 onClick={() => setBulkModalOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-pup-200 bg-pup-50 px-3.5 py-2.5 text-xs font-bold text-pup-900 shadow-sm hover:bg-pup-100 transition"
+                className="flex items-center gap-1.5 rounded-xl border border-pup-200 bg-pup-50/70 px-3.5 py-2.5 text-xs font-bold text-pup-900 shadow-sm hover:bg-pup-100 transition"
               >
                 <FileSpreadsheet className="h-4 w-4 text-pup-700" />
                 <span>Bulk Upload (Excel / CSV)</span>
@@ -474,10 +474,10 @@ export default function StudentsPage() {
         </div>
 
         {/* Directory Table */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl   glass ">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+              <thead className="bg-white/40 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-900/[0.06]">
                 <tr>
                   <th className="px-4 py-3">ID / Pass No.</th>
                   <th className="px-4 py-3">Full Name</th>
@@ -489,10 +489,10 @@ export default function StudentsPage() {
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-900/[0.06]">
                 {filteredStudents.length > 0 ? (
                   filteredStudents.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/70 transition">
+                    <tr key={s.id} className="hover:bg-white/50 transition">
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-pup-800">
                         {s.student_number}
                       </td>
@@ -533,7 +533,7 @@ export default function StudentsPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {s.vehicles && s.vehicles.length > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50/70 px-2.5 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
                             <Car className="h-3.5 w-3.5 text-emerald-600" />
                             <span>{s.vehicles[0].plate_number}</span>
                             <span className="text-[10px] text-emerald-600 font-normal">
@@ -546,7 +546,7 @@ export default function StudentsPage() {
                               handleEdit(s);
                               setIncludeVehicle(true);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-400 hover:border-pup-600 hover:text-pup-700 transition"
+                            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-900/15 px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:border-pup-600 hover:text-pup-700 transition"
                           >
                             <Plus className="h-3 w-3" />
                             <span>Add Vehicle</span>
@@ -555,11 +555,11 @@ export default function StudentsPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">
                         {s.qr_code ? (
-                          <span className="rounded bg-slate-100 px-2 py-0.5 border border-slate-200">
+                          <span className="rounded bg-white/50 px-2 py-0.5 border border-slate-900/10">
                             {s.qr_code}
                           </span>
                         ) : (
-                          <span className="text-slate-400 italic">No QR</span>
+                          <span className="text-slate-500 italic">No QR</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -569,7 +569,7 @@ export default function StudentsPage() {
                               ? 'bg-emerald-100 text-emerald-800'
                               : s.status === 'suspended'
                               ? 'bg-rose-100 text-rose-800'
-                              : 'bg-slate-100 text-slate-700'
+                              : 'bg-white/50 text-slate-700'
                           }`}
                         >
                           {s.status.toUpperCase()}
@@ -580,12 +580,12 @@ export default function StudentsPage() {
                           <button
                             onClick={() => setBarcodeModal(s)}
                             title="Generate QR Pass Card"
-                            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                            className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70 hover:text-slate-800"
                           >
                             <Barcode className="h-4 w-4" />
                           </button>
                           {!canEdit ? null : currentUserRole === 'guard' && s.person_type !== 'visitor' ? (
-                            <span className="text-[10px] font-semibold text-slate-400 italic px-2">
+                            <span className="text-[10px] font-semibold text-slate-500 italic px-2">
                               Protected
                             </span>
                           ) : (
@@ -593,7 +593,7 @@ export default function StudentsPage() {
                               <button
                                 onClick={() => handleEdit(s)}
                                 title={currentUserRole === 'guard' ? 'Edit Visitor Pass' : 'Edit'}
-                                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-pup-700"
+                                className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70 hover:text-pup-700"
                               >
                                 <Edit className="h-4 w-4" />
                               </button>
@@ -601,7 +601,7 @@ export default function StudentsPage() {
                                 <button
                                   onClick={() => handleDeleteStudent(s.id, `${s.first_name} ${s.last_name}`)}
                                   title="Delete Record"
-                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                                  className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-50/70 hover:text-rose-600 transition"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -614,7 +614,7 @@ export default function StudentsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-xs text-slate-400">
+                    <td colSpan={8} className="py-12 text-center text-xs text-slate-500">
                       No records found matching your criteria.
                     </td>
                   </tr>
@@ -627,9 +627,9 @@ export default function StudentsPage() {
 
       {/* Dynamic Role-Based Registration & Vehicle Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/45 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl glass-strong p-6 ">
+            <div className="flex items-center justify-between border-b border-slate-900/[0.06] pb-3">
               <div>
                 <h3 className="text-base font-black text-slate-900">
                   {form.id
@@ -644,7 +644,7 @@ export default function StudentsPage() {
               </div>
               <button
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-white/70"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -652,7 +652,7 @@ export default function StudentsPage() {
 
             {/* Error Banner */}
             {submitError && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs font-semibold text-rose-800">
                 <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                 <div>{submitError}</div>
               </div>
@@ -664,7 +664,7 @@ export default function StudentsPage() {
                 <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1.5">
                   Select Classification / Role:
                 </label>
-                <div className="flex rounded-2xl bg-slate-100 p-1">
+                <div className="flex rounded-2xl bg-white/50 p-1">
                   <button
                     type="button"
                     disabled={currentUserRole === 'guard'}
@@ -677,7 +677,7 @@ export default function StudentsPage() {
                     }
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                       form.person_type === 'student'
-                        ? 'bg-white text-emerald-800 shadow-sm'
+                        ? 'bg-white/60 text-emerald-800 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900 disabled:opacity-50'
                     }`}
                   >
@@ -697,7 +697,7 @@ export default function StudentsPage() {
                     }
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                       form.person_type === 'faculty'
-                        ? 'bg-white text-blue-800 shadow-sm'
+                        ? 'bg-white/60 text-blue-800 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900 disabled:opacity-50'
                     }`}
                   >
@@ -717,7 +717,7 @@ export default function StudentsPage() {
                     }
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                       form.person_type === 'visitor'
-                        ? 'bg-white text-amber-800 shadow-sm'
+                        ? 'bg-white/60 text-amber-800 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -755,8 +755,8 @@ export default function StudentsPage() {
                           }
                         }}
                         placeholder="e.g. 2021-12345-BN-0"
-                        className={`w-full rounded-xl border px-3 py-2 text-sm font-mono font-bold outline-none ${
-                          formErrors.student_number ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300 focus:border-pup-700'
+                        className={`glass-field w-full rounded-xl px-3 py-2 text-sm font-mono font-bold outline-none ${
+                          formErrors.student_number ? 'border-rose-500 bg-rose-50/30' : 'border-slate-900/15 focus:border-pup-700'
                         }`}
                       />
                       {formErrors.student_number && (
@@ -773,7 +773,7 @@ export default function StudentsPage() {
                       <select
                         value={form.course}
                         onChange={(e) => setForm({ ...form, course: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
                       >
                         <option value="BSIT">BSIT - Bachelor of Science in Information Technology</option>
                         <option value="BSCpE">BSCpE - Bachelor of Science in Computer Engineering</option>
@@ -812,8 +812,8 @@ export default function StudentsPage() {
                           }
                         }}
                         placeholder="Juan"
-                        className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                          formErrors.first_name ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300 focus:border-pup-700'
+                        className={`glass-field w-full rounded-xl px-3 py-2 text-sm outline-none ${
+                          formErrors.first_name ? 'border-rose-500 bg-rose-50/30' : 'border-slate-900/15 focus:border-pup-700'
                         }`}
                       />
                       {formErrors.first_name && (
@@ -843,7 +843,7 @@ export default function StudentsPage() {
                           }
                         }}
                         placeholder="Mendoza"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -868,8 +868,8 @@ export default function StudentsPage() {
                           }
                         }}
                         placeholder="Dela Cruz"
-                        className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                          formErrors.last_name ? 'border-rose-500 bg-rose-50/30' : 'border-slate-300 focus:border-pup-700'
+                        className={`glass-field w-full rounded-xl px-3 py-2 text-sm outline-none ${
+                          formErrors.last_name ? 'border-rose-500 bg-rose-50/30' : 'border-slate-900/15 focus:border-pup-700'
                         }`}
                       />
                       {formErrors.last_name && (
@@ -889,7 +889,7 @@ export default function StudentsPage() {
                       <select
                         value={form.year_level}
                         onChange={(e) => setForm({ ...form, year_level: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
                       >
                         <option value="1">1st Year (1)</option>
                         <option value="2">2nd Year (2)</option>
@@ -905,7 +905,7 @@ export default function StudentsPage() {
                       <select
                         value={form.section}
                         onChange={(e) => setForm({ ...form, section: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
                       >
                         <option value="1">Section 1</option>
                         <option value="2">Section 2</option>
@@ -922,7 +922,7 @@ export default function StudentsPage() {
                         value={form.contact_number}
                         onChange={(e) => setForm({ ...form, contact_number: e.target.value })}
                         placeholder="09171234567"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
                   </div>
@@ -935,7 +935,7 @@ export default function StudentsPage() {
                     <select
                       value={form.status}
                       onChange={(e) => setForm({ ...form, status: e.target.value as StudentStatus })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                      className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                     >
                       <option value="active">Active (Authorized)</option>
                       <option value="suspended">Suspended (Blocked)</option>
@@ -962,7 +962,7 @@ export default function StudentsPage() {
                         value={form.student_number}
                         onChange={(e) => setForm({ ...form, student_number: e.target.value })}
                         placeholder="e.g. FAC-2024-001"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-mono font-bold outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -975,7 +975,7 @@ export default function StudentsPage() {
                         value={form.course}
                         onChange={(e) => setForm({ ...form, course: e.target.value })}
                         placeholder="e.g. College of Computer Studies / BSIT"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
                   </div>
@@ -991,7 +991,7 @@ export default function StudentsPage() {
                         value={form.first_name}
                         onChange={(e) => setForm({ ...form, first_name: e.target.value })}
                         placeholder="Maria"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -1003,7 +1003,7 @@ export default function StudentsPage() {
                         value={form.middle_name}
                         onChange={(e) => setForm({ ...form, middle_name: e.target.value })}
                         placeholder="Santos"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -1016,7 +1016,7 @@ export default function StudentsPage() {
                         value={form.last_name}
                         onChange={(e) => setForm({ ...form, last_name: e.target.value })}
                         placeholder="Reyes"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
                   </div>
@@ -1031,7 +1031,7 @@ export default function StudentsPage() {
                         value={form.contact_number}
                         onChange={(e) => setForm({ ...form, contact_number: e.target.value })}
                         placeholder="09171234567"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -1042,7 +1042,7 @@ export default function StudentsPage() {
                       <select
                         value={form.status}
                         onChange={(e) => setForm({ ...form, status: e.target.value as StudentStatus })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       >
                         <option value="active">Active (Authorized)</option>
                         <option value="inactive">Inactive</option>
@@ -1068,7 +1068,7 @@ export default function StudentsPage() {
                         value={form.visitor_name}
                         onChange={(e) => setForm({ ...form, visitor_name: e.target.value })}
                         placeholder="e.g. Robert M. Santos or Company Representative"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -1081,7 +1081,7 @@ export default function StudentsPage() {
                         value={form.purpose_of_visit}
                         onChange={(e) => setForm({ ...form, purpose_of_visit: e.target.value })}
                         placeholder="e.g. Official Business, Document Request, Meeting"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
                   </div>
@@ -1096,7 +1096,7 @@ export default function StudentsPage() {
                         value={form.student_number}
                         onChange={(e) => setForm({ ...form, student_number: e.target.value })}
                         placeholder="e.g. VIS-123456"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold outline-none focus:border-pup-700 bg-slate-50"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm font-mono font-bold outline-none focus:border-pup-700"
                       />
                     </div>
 
@@ -1108,7 +1108,7 @@ export default function StudentsPage() {
                         value={form.contact_number}
                         onChange={(e) => setForm({ ...form, contact_number: e.target.value })}
                         placeholder="09171234567"
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                        className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                       />
                     </div>
                   </div>
@@ -1121,7 +1121,7 @@ export default function StudentsPage() {
                     <select
                       value={form.status}
                       onChange={(e) => setForm({ ...form, status: e.target.value as StudentStatus })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700"
+                      className="w-full rounded-xl glass-field px-3 py-2 text-sm outline-none focus:border-pup-700"
                     >
                       <option value="active">Active (Granted Access)</option>
                       <option value="inactive">Inactive / Checked Out</option>
@@ -1133,8 +1133,8 @@ export default function StudentsPage() {
               {/* ============================================================== */}
               {/* INTEGRATED VEHICLE PASS REGISTRATION (FOR ALL ROLES) */}
               {/* ============================================================== */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+              <div className="rounded-2xl border border-slate-900/10 bg-white/30 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-900/10 pb-2.5">
                   <div className="flex items-center gap-2">
                     <Car className="h-4 w-4 text-pup-700" />
                     <span className="text-xs font-bold uppercase tracking-wide text-slate-800">
@@ -1146,7 +1146,7 @@ export default function StudentsPage() {
                       type="checkbox"
                       checked={includeVehicle}
                       onChange={(e) => setIncludeVehicle(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-pup-700 focus:ring-pup-700"
+                      className="h-4 w-4 rounded border-slate-900/15 text-pup-700 focus:ring-pup-700"
                     />
                     <span>{includeVehicle ? 'Vehicle Pass Active' : 'Register Vehicle Pass'}</span>
                   </label>
@@ -1165,7 +1165,7 @@ export default function StudentsPage() {
                             setVehicleForm({ ...vehicleForm, plate_number: e.target.value.toUpperCase() })
                           }
                           placeholder="e.g. ABC 1234 or 123 ABC"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono font-bold uppercase outline-none focus:border-pup-700 bg-white"
+                          className="w-full rounded-xl   px-3 py-2 text-sm font-mono font-bold uppercase outline-none focus:border-pup-700 glass-field"
                         />
                       </div>
 
@@ -1178,7 +1178,7 @@ export default function StudentsPage() {
                           onChange={(e) =>
                             setVehicleForm({ ...vehicleForm, vehicle_type: e.target.value as any })
                           }
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700 bg-white"
+                          className="w-full rounded-xl   px-3 py-2 text-sm font-semibold outline-none focus:border-pup-700 glass-field"
                         >
                           <option value="motorcycle">Motorcycle</option>
                           <option value="car">Car</option>
@@ -1198,7 +1198,7 @@ export default function StudentsPage() {
                           value={vehicleForm.brand_model}
                           onChange={(e) => setVehicleForm({ ...vehicleForm, brand_model: e.target.value })}
                           placeholder="e.g. Honda Click 125i, Toyota Vios"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700 bg-white"
+                          className="w-full rounded-xl   px-3 py-2 text-sm outline-none focus:border-pup-700 glass-field"
                         />
                       </div>
 
@@ -1210,7 +1210,7 @@ export default function StudentsPage() {
                           value={vehicleForm.color}
                           onChange={(e) => setVehicleForm({ ...vehicleForm, color: e.target.value })}
                           placeholder="e.g. Black, White, Red"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-pup-700 bg-white"
+                          className="w-full rounded-xl   px-3 py-2 text-sm outline-none focus:border-pup-700 glass-field"
                         />
                       </div>
                     </div>
@@ -1223,7 +1223,7 @@ export default function StudentsPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="flex-1 rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                  className="flex-1 rounded-xl glass-field py-2.5 text-xs font-bold text-slate-700 hover:bg-white/60 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1241,17 +1241,17 @@ export default function StudentsPage() {
 
       {/* Barcode & QR Generator Modal */}
       {barcodeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/45 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl glass-strong p-6 text-center ">
             <div className="flex justify-end">
               <button
                 onClick={() => setBarcodeModal(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-500 hover:bg-white/70"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-pup-50 text-pup-700 mb-3">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-pup-50/70 text-pup-700 mb-3">
               <Barcode className="h-8 w-8" />
             </div>
             <h4 className="text-base font-black text-slate-900">
@@ -1270,7 +1270,7 @@ export default function StudentsPage() {
               />
             </div>
 
-            <p className="mt-2 text-[11px] text-slate-400">
+            <p className="mt-2 text-[11px] text-slate-500">
               Assigned RFID Card:{' '}
               <span className="font-mono text-slate-700 font-bold">
                 {barcodeModal.rfid_uid || 'None'}

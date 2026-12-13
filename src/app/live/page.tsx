@@ -123,14 +123,14 @@ export default function LiveScannerPage() {
     >
       <div className="space-y-5">
         {/* Top Control Bar: View Mode Switcher & Global Auto-Scanner Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl   glass p-4 ">
           {/* View Mode Tabs */}
-          <div className="flex rounded-xl bg-slate-100 p-1">
+          <div className="flex rounded-xl bg-white/50 p-1">
             <button
               onClick={() => setViewMode('dual')}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 viewMode === 'dual'
-                  ? 'bg-white text-pup-800 shadow-sm'
+                  ? 'bg-white/60 text-pup-800 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -141,7 +141,7 @@ export default function LiveScannerPage() {
               onClick={() => setViewMode('entrance')}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 viewMode === 'entrance'
-                  ? 'bg-white text-emerald-800 shadow-sm'
+                  ? 'bg-white/60 text-emerald-800 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -152,7 +152,7 @@ export default function LiveScannerPage() {
               onClick={() => setViewMode('exit')}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                 viewMode === 'exit'
-                  ? 'bg-white text-rose-800 shadow-sm'
+                  ? 'bg-white/60 text-rose-800 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -174,8 +174,8 @@ export default function LiveScannerPage() {
               }}
               className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                 autoStartEnabled
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-300 bg-slate-50 text-slate-600'
+                  ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900'
+                  : 'border-slate-900/15 bg-white/40 text-slate-600'
               }`}
               title="Automatically starts camera(s) and keeps scanning even when navigating to other pages"
             >
@@ -194,7 +194,7 @@ export default function LiveScannerPage() {
             ) : (
               <button
                 onClick={stopBothCameras}
-                className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
               >
                 <CameraOff className="h-4 w-4" />
                 <span>Stop All Cameras</span>
@@ -204,7 +204,7 @@ export default function LiveScannerPage() {
             <button
               onClick={refreshDeviceList}
               title="Refresh camera device list"
-              className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              className="rounded-xl border border-slate-900/10 p-2 text-slate-600 hover:bg-white/60 transition cursor-pointer"
             >
               <RefreshCw className="h-4 w-4" />
             </button>
@@ -215,7 +215,7 @@ export default function LiveScannerPage() {
         <div
           role="status"
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
-            scannerActive ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50 text-amber-950'
+            scannerActive ? 'border-emerald-200 bg-emerald-50/70 text-emerald-950' : 'border-amber-200 bg-amber-50/70 text-amber-950'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -235,7 +235,7 @@ export default function LiveScannerPage() {
 
         {/* Single Camera Detected Notice in Dual Mode */}
         {viewMode === 'dual' && videoDevices.length === 1 && (
-          <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950 shadow-sm">
+          <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50/70 p-4 text-xs text-amber-950 shadow-sm">
             <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
             <div className="space-y-0.5">
               <span className="font-bold">Single Video Input Detected</span>
@@ -252,9 +252,9 @@ export default function LiveScannerPage() {
           <div className="lg:col-span-7 space-y-5">
             {/* ENTRANCE CAMERA CARD (GATE-01) */}
             {(viewMode === 'dual' || viewMode === 'entrance') && (
-              <div className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
+              <div className="rounded-3xl  border-emerald-200 glass p-5  space-y-4">
                 {/* Header & Camera Device Selector */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-900/[0.06] pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
                       <LogIn className="h-4 w-4" />
@@ -277,7 +277,7 @@ export default function LiveScannerPage() {
                       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                         entranceActive
                           ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-100 text-slate-600'
+                          : 'bg-white/50 text-slate-600'
                       }`}
                     >
                       <span
@@ -298,13 +298,13 @@ export default function LiveScannerPage() {
                   <select
                     value={entranceDeviceId}
                     onChange={(e) => handleSwitchEntranceCamera(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none transition ${
+                    className={`glass-field w-full rounded-xl px-3 py-2 text-xs font-semibold outline-none transition ${
                       exitActive &&
                       (entranceDeviceId === exitDeviceId ||
                         (!entranceDeviceId && !exitDeviceId) ||
                         videoDevices.length <= 1)
                         ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:border-rose-500 ring-1 ring-rose-300'
-                        : 'border-slate-300 bg-white text-slate-800 focus:border-emerald-600'
+                        : ' glass-field text-slate-800 focus:border-emerald-600'
                     }`}
                   >
                     {videoDevices.length > 0 ? (
@@ -342,7 +342,7 @@ export default function LiveScannerPage() {
 
                   {entranceActive && (
                     <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md border border-white/10">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-pup-950/45 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md border border-white/10">
                         <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                         <span>GATE-01 Entry Active</span>
                       </span>
@@ -357,7 +357,7 @@ export default function LiveScannerPage() {
                       <div className="text-sm font-black tracking-wide">
                         ENTRANCE BARRIER CAMERA TERMINAL
                       </div>
-                      <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                      <p className="text-xs text-slate-500 max-w-xs mx-auto">
                         Click the button below to activate the Entrance Camera (GATE-01).
                       </p>
                       <button
@@ -377,7 +377,7 @@ export default function LiveScannerPage() {
                   {entranceActive ? (
                     <button
                       onClick={() => stopEntranceCamera(true)}
-                      className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
                     >
                       <CameraOff className="h-4 w-4" />
                       Stop Entrance Camera
@@ -385,7 +385,7 @@ export default function LiveScannerPage() {
                   ) : (
                     <button
                       onClick={() => startEntranceCamera()}
-                      className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50/70 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100 transition cursor-pointer"
                     >
                       <Camera className="h-4 w-4" />
                       Start Entrance Camera
@@ -393,14 +393,14 @@ export default function LiveScannerPage() {
                   )}
 
                   {entranceLastToken && (
-                    <span className="font-mono text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                    <span className="font-mono text-xs font-semibold text-emerald-800 bg-emerald-50/70 px-2.5 py-1 rounded-lg border border-emerald-200">
                       Last Scan: {entranceLastToken}
                     </span>
                   )}
                 </div>
 
                 {entranceError && (
-                  <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-950 shadow-sm flex items-start gap-3">
+                  <div className="rounded-2xl border border-rose-300 bg-rose-50/70 p-3.5 text-xs text-rose-950 shadow-sm flex items-start gap-3">
                     <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="font-bold text-rose-950">Camera Configuration Error</p>
@@ -413,8 +413,8 @@ export default function LiveScannerPage() {
 
             {/* EXIT CAMERA CARD (GATE-02) */}
             {(viewMode === 'dual' || viewMode === 'exit') && (
-              <div className="rounded-3xl border border-rose-200 bg-white p-5 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="rounded-3xl  border-rose-200 glass p-5  space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-900/[0.06] pb-3">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-100 text-rose-800">
                       <LogOut className="h-4 w-4" />
@@ -435,7 +435,7 @@ export default function LiveScannerPage() {
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                        exitActive ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600'
+                        exitActive ? 'bg-rose-100 text-rose-800' : 'bg-white/50 text-slate-600'
                       }`}
                     >
                       <span
@@ -456,13 +456,13 @@ export default function LiveScannerPage() {
                   <select
                     value={exitDeviceId}
                     onChange={(e) => handleSwitchExitCamera(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none transition ${
+                    className={`glass-field w-full rounded-xl px-3 py-2 text-xs font-semibold outline-none transition ${
                       entranceActive &&
                       (exitDeviceId === entranceDeviceId ||
                         (!exitDeviceId && !entranceDeviceId) ||
                         videoDevices.length <= 1)
                         ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:border-rose-500 ring-1 ring-rose-300'
-                        : 'border-slate-300 bg-white text-slate-800 focus:border-rose-600'
+                        : ' glass-field text-slate-800 focus:border-rose-600'
                     }`}
                   >
                     {videoDevices.length > 0 ? (
@@ -496,7 +496,7 @@ export default function LiveScannerPage() {
 
                   {exitActive && (
                     <div className="pointer-events-none absolute top-3 right-3 flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md border border-white/10">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-pup-950/45 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md border border-white/10">
                         <span className="h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
                         <span>GATE-02 Exit Active</span>
                       </span>
@@ -511,7 +511,7 @@ export default function LiveScannerPage() {
                       <div className="text-sm font-black tracking-wide">
                         EXIT BARRIER CAMERA TERMINAL
                       </div>
-                      <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                      <p className="text-xs text-slate-500 max-w-xs mx-auto">
                         Click the button below to activate the Exit Camera (GATE-02).
                       </p>
                       <button
@@ -531,7 +531,7 @@ export default function LiveScannerPage() {
                   {exitActive ? (
                     <button
                       onClick={() => stopExitCamera(true)}
-                      className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
                     >
                       <CameraOff className="h-4 w-4" />
                       Stop Exit Camera
@@ -539,7 +539,7 @@ export default function LiveScannerPage() {
                   ) : (
                     <button
                       onClick={() => startExitCamera()}
-                      className="flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-900 hover:bg-rose-100 transition cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50/70 px-3.5 py-2 text-xs font-bold text-rose-900 hover:bg-rose-100 transition cursor-pointer"
                     >
                       <Camera className="h-4 w-4" />
                       Start Exit Camera
@@ -547,14 +547,14 @@ export default function LiveScannerPage() {
                   )}
 
                   {exitLastToken && (
-                    <span className="font-mono text-xs font-semibold text-rose-800 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200">
+                    <span className="font-mono text-xs font-semibold text-rose-800 bg-rose-50/70 px-2.5 py-1 rounded-lg border border-rose-200">
                       Last Scan: {exitLastToken}
                     </span>
                   )}
                 </div>
 
                 {exitError && (
-                  <div className="rounded-2xl border border-rose-300 bg-rose-50 p-3.5 text-xs text-rose-950 shadow-sm flex items-start gap-3">
+                  <div className="rounded-2xl border border-rose-300 bg-rose-50/70 p-3.5 text-xs text-rose-950 shadow-sm flex items-start gap-3">
                     <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <p className="font-bold text-rose-950">Camera Configuration Error</p>
@@ -566,13 +566,13 @@ export default function LiveScannerPage() {
             )}
 
             {/* Handheld Barcode Gun / Manual Input Section */}
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <div className="rounded-3xl   glass p-5  space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-900/[0.06] pb-2.5">
                 <label className="block text-xs font-bold uppercase text-slate-700 flex items-center gap-2">
                   <Barcode className="h-4 w-4 text-pup-700" />
                   <span>Manual Input or Handheld Barcode Scanner Gun</span>
                 </label>
-                <div className="flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-bold" role="radiogroup" aria-label="Scan direction">
+                <div className="flex rounded-lg bg-white/50 p-0.5 text-[11px] font-bold" role="radiogroup" aria-label="Scan direction">
                   {([
                     ['auto', 'Auto (In ⇄ Out)', 'bg-sky-600'],
                     ['entry', 'Entrance', 'bg-emerald-600'],
@@ -605,7 +605,7 @@ export default function LiveScannerPage() {
                   placeholder={`Scan barcode or enter ID${
                     manualDirection === 'auto' ? ' (auto entry/exit)' : manualDirection === 'entry' ? ' for Entrance' : ' for Exit'
                   } (e.g. 2023-00112-BT-0)...`}
-                  className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-mono font-bold uppercase outline-none focus:border-pup-700"
+                  className="flex-1 rounded-xl glass-field px-3.5 py-2.5 text-xs font-mono font-bold uppercase outline-none focus:border-pup-700"
                 />
                 <button
                   type="submit"
@@ -620,8 +620,8 @@ export default function LiveScannerPage() {
 
           {/* Right Column: Gate Authorization Result & Visual Pass */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 sticky top-6">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="rounded-3xl   glass p-5  space-y-4 sticky top-6">
+              <div className="flex items-center justify-between border-b border-slate-900/[0.06] pb-3">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
                   <span>Gate Authentication Result</span>
@@ -642,8 +642,8 @@ export default function LiveScannerPage() {
                 <div
                   className={`rounded-2xl p-4 text-center transition ${
                     result.allowed
-                      ? 'border-2 border-emerald-500 bg-emerald-50 text-emerald-950'
-                      : 'border-2 border-rose-500 bg-rose-50 text-rose-950'
+                      ? 'border-2 border-emerald-500 bg-emerald-50/70 text-emerald-950'
+                      : 'border-2 border-rose-500 bg-rose-50/70 text-rose-950'
                   }`}
                 >
                   <div className="flex items-center justify-center gap-2 text-xl font-black">
@@ -676,14 +676,14 @@ export default function LiveScannerPage() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-400">
+                <div className="rounded-2xl border border-dashed border-slate-900/10 bg-white/40 p-6 text-center text-xs text-slate-500">
                   No barcode scanned yet. Present ID card to Entrance or Exit camera for verification.
                 </div>
               )}
 
               {/* Scanned Student Information */}
               {result?.student && (
-                <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="space-y-3 rounded-2xl border border-slate-900/10 bg-white/30 p-4">
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="text-sm font-black text-slate-900">
@@ -700,7 +700,7 @@ export default function LiveScannerPage() {
                   </div>
 
                   <div className="pt-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1 text-center">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1 text-center">
                       Visual Pass Barcode
                     </div>
                     <BarcodeRenderer
@@ -715,7 +715,7 @@ export default function LiveScannerPage() {
 
               {/* Scanned Vehicle Information */}
               {result?.vehicle && (
-                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex items-center justify-between rounded-xl border border-slate-900/10 bg-white/40 p-3 text-xs">
                   <div className="flex items-center gap-2">
                     <Car className="h-4 w-4 text-slate-600" />
                     <div>
@@ -725,21 +725,21 @@ export default function LiveScannerPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="font-mono font-black text-slate-900 text-sm bg-white px-2 py-1 rounded border border-slate-300">
+                  <span className="font-mono font-black text-slate-900 text-sm glass-field px-2 py-1 rounded  ">
                     {result.vehicle.plateNumber}
                   </span>
                 </div>
               )}
 
               {/* Summary of Active Gates */}
-              <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 space-y-2 text-xs">
+              <div className="rounded-2xl border border-slate-900/[0.06] bg-white/40 p-3.5 space-y-2 text-xs">
                 <div className="font-bold text-slate-700 flex items-center justify-between">
                   <span>Hardware Barrier Status:</span>
                   <span className="text-[10px] text-emerald-700 font-mono">
                     {autoStartEnabled ? 'AUTO-SCAN ACTIVE' : 'ALL SYSTEMS READY'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-900/10">
                   <span>Entrance: GATE-01</span>
                   <span className="font-semibold text-emerald-800">
                     {entranceActive ? '🟢 Live Streaming' : '⚪ Standby'}

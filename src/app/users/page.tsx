@@ -133,7 +133,7 @@ export default function UsersPage() {
           />
 
           {showCreate && (
-            <form onSubmit={create} className="grid gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
+            <form onSubmit={create} className="grid gap-3 border-b border-slate-900/[0.06] bg-white/30 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
               <Field label="Full name" htmlFor="nu-name">
                 <input id="nu-name" required minLength={2} className={inputClass} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
               </Field>
@@ -160,19 +160,19 @@ export default function UsersPage() {
           )}
 
           {loadError ? (
-            <div role="alert" className="m-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            <div role="alert" className="m-5 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-sm text-rose-800">
               {loadError}
             </div>
           ) : loading && rows.length === 0 ? (
             <div className="space-y-2 p-5" aria-busy="true">
-              {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}
+              {[0, 1, 2].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-white/50" />)}
             </div>
           ) : rows.length === 0 ? (
             <EmptyState icon={<Users className="h-8 w-8" />} title="No accounts yet" />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-slate-900/[0.06] bg-white/40 text-[11px] uppercase tracking-wide text-slate-500">
                   <tr>
                     <th scope="col" className="px-5 py-2.5">User</th>
                     <th scope="col" className="px-3 py-2.5">Role</th>
@@ -181,11 +181,11 @@ export default function UsersPage() {
                     <th scope="col" className="px-5 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-900/[0.06]">
                   {rows.map((u) => {
                     const busy = savingId === u.id;
                     return (
-                      <tr key={u.id} className="align-middle hover:bg-slate-50/60">
+                      <tr key={u.id} className="align-middle hover:bg-white/50">
                         <td className="px-5 py-3">
                           <div className="font-medium text-slate-900">
                             {u.full_name} {u.is_self && <span className="text-xs font-normal text-slate-500">(you)</span>}
@@ -203,7 +203,7 @@ export default function UsersPage() {
                                 if (role === 'super_admin' && !confirm(`Grant SUPER ADMIN (full system control) to ${u.email}?`)) return;
                                 update(u, { role }, `Role changed to ${ROLE_LABELS[role]}`);
                               }}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                              className="rounded-lg   glass-field px-2 py-1 text-xs"
                             >
                               {!ROLE_LABELS[u.role] && (
                                 <option value="" disabled>{u.role} (retired role)</option>
@@ -255,7 +255,7 @@ export default function UsersPage() {
         </Card>
 
         {resetFor && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-pup-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="pw-title">
             <Card className="w-full max-w-sm p-5">
               <h2 id="pw-title" className="text-sm font-semibold text-slate-900">Set new password</h2>
               <p className="mt-1 text-xs text-slate-500">{resetFor.email}</p>

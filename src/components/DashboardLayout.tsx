@@ -35,13 +35,16 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
   const { user, loading, error, can } = useSession();
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[80] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:shadow">
+    <div className="relative min-h-screen">
+      <div className="app-aurora" aria-hidden>
+        <i /><i /><i /><i />
+      </div>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[80] focus:rounded-lg focus:bg-white/90 focus:backdrop-blur focus:px-3 focus:py-2 focus:shadow">
         Skip to content
       </a>
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="relative z-10 flex min-h-screen flex-col lg:pl-[17.5rem]">
         <Header
           onMenuClick={() => setSidebarOpen(true)}
           title={title}
@@ -49,20 +52,20 @@ export default function DashboardLayout({ children, title, subtitle, actions }: 
           onOpenGateModal={can('manualOpenGate') ? () => setGateModalOpen(true) : undefined}
         />
 
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 lg:p-6">
+        <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 pt-2 lg:p-6 lg:pt-3">
           <React.Suspense fallback={null}>
             <DeniedNotice />
           </React.Suspense>
           {error && !user && (
-            <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+            <div className="glass mb-4 rounded-2xl !border-rose-300/60 !bg-rose-100/60 p-3 text-sm text-rose-800">
               Could not verify your session: {error}
             </div>
           )}
           {actions && <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
           {loading && !user ? (
             <div className="space-y-3" aria-busy="true" aria-label="Loading">
-              <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
-              <div className="h-64 animate-pulse rounded-2xl bg-slate-200/50" />
+              <div className="glass h-24 animate-pulse rounded-2xl" />
+              <div className="glass h-64 animate-pulse rounded-2xl" />
             </div>
           ) : (
             children

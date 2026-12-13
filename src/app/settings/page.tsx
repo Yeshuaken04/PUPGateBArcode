@@ -65,7 +65,7 @@ function ScannerTester({ minLength, maxInterKeyMs, terminator }: { minLength: nu
           chars.current = '';
         }
       }}
-      className="rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-700 outline-none focus:border-pup-500 focus:bg-white"
+      className="rounded-lg border-2 border-dashed border-slate-900/15 bg-white/40 p-4 text-xs text-slate-700 outline-none focus:border-pup-500 focus:bg-white/90"
     >
       {result}
     </div>
@@ -135,14 +135,14 @@ export default function SettingsPage() {
                   </Button>
                 }
               />
-              <div className="divide-y divide-slate-100 px-5">
+              <div className="divide-y divide-slate-900/[0.06] px-5">
                 <Toggle id="sc-enabled" label="Enable global scanner" description="Master switch for USB and camera scanning on this workstation." checked={settings.enabled} onChange={(v) => updateSettings({ enabled: v })} />
                 <Toggle id="sc-usb" label="USB / keyboard-emulating scanners" description="Detects fast keystroke bursts ending in Enter/Tab anywhere outside text fields." checked={settings.usbEnabled} disabled={!settings.enabled} onChange={(v) => updateSettings({ usbEnabled: v })} />
                 <Toggle id="sc-cam" label="Camera scanning" description="Decodes barcodes from connected cameras in the background." checked={settings.cameraEnabled} disabled={!settings.enabled} onChange={(v) => updateSettings({ cameraEnabled: v })} />
                 <Toggle id="sc-auto" label="Start cameras automatically" description="Starts cameras after sign-in. Never re-prompts if permission was denied." checked={settings.autoStartCameras} disabled={!settings.enabled || !settings.cameraEnabled} onChange={(v) => updateSettings({ autoStartCameras: v })} />
                 <Toggle id="sc-sound" label="Audio feedback" checked={settings.soundEnabled} onChange={(v) => updateSettings({ soundEnabled: v })} />
               </div>
-              <div className="grid gap-4 border-t border-slate-100 px-5 py-4 sm:grid-cols-2">
+              <div className="grid gap-4 border-t border-slate-900/[0.06] px-5 py-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Field
                     label="Scan direction"
@@ -182,13 +182,13 @@ export default function SettingsPage() {
                   <input id="sc-suf" maxLength={16} className={inputClass} value={settings.suffix} onChange={(e) => updateSettings({ suffix: e.target.value })} />
                 </Field>
               </div>
-              <fieldset className="border-t border-slate-100 px-5 py-4">
+              <fieldset className="border-t border-slate-900/[0.06] px-5 py-4">
                 <legend className="mb-2 text-xs font-semibold text-slate-700">Camera barcode formats</legend>
                 <div className="flex flex-wrap gap-2">
                   {SCANNER_FORMATS.map((f) => {
                     const on = settings.formats.includes(f);
                     return (
-                      <label key={f} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${on ? 'border-pup-300 bg-pup-50 text-pup-900' : 'border-slate-200 text-slate-500'}`}>
+                      <label key={f} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${on ? 'border-pup-300 bg-pup-50/70 text-pup-900' : 'border-slate-900/10 text-slate-500'}`}>
                         <input
                           type="checkbox"
                           className="sr-only"
@@ -206,7 +206,7 @@ export default function SettingsPage() {
                 </div>
                 <p className="mt-2 text-[11px] text-slate-500">Format changes apply the next time a camera starts.</p>
               </fieldset>
-              <div className="border-t border-slate-100 px-5 py-4">
+              <div className="border-t border-slate-900/[0.06] px-5 py-4">
                 <p className="mb-2 text-xs font-semibold text-slate-700">Test your USB scanner</p>
                 <ScannerTester minLength={settings.minLength} maxInterKeyMs={settings.maxInterKeyMs} terminator={settings.terminator} />
               </div>
@@ -227,7 +227,7 @@ export default function SettingsPage() {
                 }
               />
               {policyMeta?.migrationApplied === false && (
-                <p className="mx-5 mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Apply the 20261208 migration to enable system settings.</p>
+                <p className="mx-5 mt-4 rounded-lg bg-amber-50/70 p-3 text-xs text-amber-900">Apply the 20261208 migration to enable system settings.</p>
               )}
               <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
                 <NumberField id="po-cd" label="Duplicate cooldown (ms)" value={policy.cooldownMs} min={500} max={60000} onChange={(n) => setPolicy({ ...policy, cooldownMs: n })} />
@@ -249,7 +249,7 @@ export default function SettingsPage() {
           {canScan && (
             <Card>
               <CardHeader title={<span className="inline-flex items-center gap-2"><Activity className="h-4 w-4" /> Scanner status</span>} />
-              <dl className="divide-y divide-slate-100 px-5 text-sm">
+              <dl className="divide-y divide-slate-900/[0.06] px-5 text-sm">
                 <div className="flex justify-between py-2.5"><dt className="text-slate-600">Global scanner</dt><dd><Badge tone={scanner.scannerActive ? 'green' : 'slate'}>{scanner.scannerActive ? 'Active' : 'Off'}</Badge></dd></div>
                 <div className="flex justify-between py-2.5"><dt className="flex items-center gap-1.5 text-slate-600"><Keyboard className="h-3.5 w-3.5" /> USB scanner</dt><dd><Badge tone={scanner.usbStatus === 'listening' ? 'green' : 'slate'}>{scanner.usbStatus === 'listening' ? 'Listening' : 'Disabled'}</Badge></dd></div>
                 <div className="flex justify-between py-2.5"><dt className="text-slate-600">Last USB burst</dt><dd className="text-xs text-slate-700">{scanner.lastUsbBurstAt ? formatDateTime(new Date(scanner.lastUsbBurstAt).toISOString()) : '—'}</dd></div>
@@ -277,7 +277,7 @@ export default function SettingsPage() {
           {canScan && scanner.history.length > 0 && (
             <Card>
               <CardHeader title="Recent scans (this session)" />
-              <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+              <ul className="max-h-80 divide-y divide-slate-900/[0.06] overflow-y-auto">
                 {scanner.history.map((h, i) => (
                   <li key={`${h.scannedAt}-${i}`} className="px-5 py-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
@@ -298,7 +298,7 @@ export default function SettingsPage() {
 
           <Card>
             <CardHeader title="Service status" />
-            <dl className="divide-y divide-slate-100 px-5 text-sm">
+            <dl className="divide-y divide-slate-900/[0.06] px-5 text-sm">
               <div className="flex justify-between py-2.5"><dt className="text-slate-600">API</dt><dd><Badge tone={health ? (health.status === 'ok' ? 'green' : 'red') : 'slate'}>{health?.status ?? 'checking…'}</Badge></dd></div>
               <div className="flex justify-between py-2.5"><dt className="text-slate-600">Database</dt><dd className="text-xs">{health?.database ?? '…'}{health?.dbLatencyMs != null ? ` · ${health.dbLatencyMs} ms` : ''}</dd></div>
             </dl>
